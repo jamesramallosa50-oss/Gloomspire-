@@ -1602,6 +1602,8 @@ button.go { background: linear-gradient(180deg, #cf232a 0%, #821115 100%); borde
 #hud .slot.arm{animation:harm .7s steps(2) infinite}@keyframes harm{0%{box-shadow:0 0 0 1px #000,inset 0 0 0 2px #ffd56a}50%{box-shadow:0 0 0 1px #000,inset 0 0 0 2px #fff}}
 #hud .slot.pick{box-shadow:0 0 0 1px #000,inset 0 0 0 2px #ff9d2e}#hud .slot.cast{animation:hcast .22s ease-out}@keyframes hcast{0%{transform:scale(.86)}60%{transform:scale(1.08)}100%{transform:none}}
 #hud #spells .slot.empty,#hud #tspells .slot.empty{display:none}#hud .slot.ulock{box-shadow:0 0 0 1px #000,inset 0 0 0 2px #b07aff}
+/* the books rest after three spells have combined: a thin line under the spells fills up until they can do it again */
+#hud #spells{position:relative}.tomew #hud #spells::after,.tomew #hud #tspells::after{content:"";position:absolute;left:0;right:0;bottom:calc(var(--u)*-5px);height:calc(var(--u)*2px);background:linear-gradient(90deg,#8a5cff,#ffd56a);box-shadow:0 0 0 1px rgba(0,0,0,.6);transform-origin:0 50%;transform:scaleX(var(--tm,0));pointer-events:none}
 #hud #loadoutHud{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*3px);padding:0 0 calc(var(--u)*3px);border:0;background:none;box-shadow:none;font:700 var(--f)/1 var(--hud);color:#e2d8ba;text-shadow:var(--ol)}
 .hdots{display:flex;gap:calc(var(--u)*3px)}.hdots i{width:calc(var(--u)*4px);height:calc(var(--u)*4px);background:rgba(236,227,200,.28);box-shadow:0 0 0 1px rgba(0,0,0,.8)}.hdots i.on{background:#ffd56a}
 #hxp{position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*2px);background:rgba(9,8,6,.55)}#hud #xpb{position:absolute;inset:0;width:100%;background:#c99a34;transform-origin:0 50%;transform:scaleX(0);transition:transform .3s;box-shadow:none}#hxp.up #xpb{background:#ffe08a}
@@ -1729,6 +1731,7 @@ button.go { background: linear-gradient(180deg, #cf232a 0%, #821115 100%); borde
       <b>Left click</b><span>shoot or slash</span>
       <b>Q</b><span>swap between your gun and your sword</span>
       <b>1 to 9</b><span>cast the spells on your hotbar</span>
+      <b>Three spells in a row</b><span>every spell calls a floating book. When three different books are out, their spells combine into an ultimate. Then the books rest for a while: the line under your spells fills up again</span>
       <b>Double tap a spell, then another</b><span>fusion: the two become a new spell of its own, chosen by their two elements. 78 to find</span>
       <b>Triple tap a spell, then two more</b><span>ultimate: any three spells. Every trio of elements calls a different one, and spells that share an element still fuse. 220 to find</span>
       <b>Mouse wheel, right click</b><span>pick a spell, cast it</span>
@@ -6286,7 +6289,7 @@ function fzPt(X,max){const tg=aimTarget(X.a,max+8);if(tg)return {x:tg.x,z:tg.z,e
 let FZF=null;const fzTgt=(X,r)=>(FZF&&!FZF.dead?FZF:null)||aimTarget(X.a,r)||fzSight(Math.min(r,20))[0]||null;
 const hdir=X=>{const l=Math.hypot(X.a.x,X.a.z)||1;return {x:X.a.x/l,z:X.a.z/l};};
 const eyeP=X=>({x:P.x+X.a.x*.5,y:EY-.2,z:P.z+X.a.z*.5});
-const handP=a=>({x:P.x+a.x*1.1+Math.cos(P.yaw)*.3,y:EY-.42+a.y*1.1,z:P.z+a.z*1.1-Math.sin(P.yaw)*.3});
+const handP=a=>WZS&&WZ.hb?{x:WZ.hand.x+a.x*.35,y:WZ.hand.y+a.y*.35,z:WZ.hand.z+a.z*.35}:({x:P.x+a.x*1.1+Math.cos(P.yaw)*.3,y:EY-.42+a.y*1.1,z:P.z+a.z*1.1-Math.sin(P.yaw)*.3});
 const emid=e=>({x:e.x,y:e.y+e.h*.6,z:e.z});
 const fzPush=(e,dx,dz,n)=>{if(e.boss||e.pv||e.dead)return 0;let m=0;for(let k=0;k<n;k++)if(slide(e,dx*.4,dz*.4,e.r))m++;return m;};
 const fzFrz=(e,t)=>{if(e.dead)return;e.frozen=Math.max(e.frozen,t*(e.boss?.4:1));e.flash=0;setEm(e,0x2a5a88);};
@@ -11534,6 +11537,7 @@ function ultRoom(X,Zr,kind){
   else{const first=tg.length?(aimTarget(X.a,20)||tg[0]):null;try{Zr[2](X);}catch(_){}ultEcho(tg.filter(e=>e!==first),X,first);}
 }
 function castFusion(ids){
+  if(ids.length===3){if(!(tomeWait()>0)){P.tomeM=tomeRest(ids);P.tomeT=time+P.tomeM;}P.tomes=[];}else P.tomes=(P.tomes||[]).filter(q=>!ids.includes(q.id));
   if(ids.includes('raise'))return;
   if(ids.length===3&&ids.includes('haste')&&castHasteStop(ids))return;
   if(ids.length===2&&ids.includes('lastgate')&&ids.includes('haste')){openAllyOrFloorGate();return;}
@@ -11541,7 +11545,7 @@ function castFusion(ids){
   if(ids.some(i=>!FU[i]))return;
   const F=ids.map(i=>FU[i]),n=ids.length,els=new Set(F.map(f=>f[2])),D=F.reduce((q,f,i)=>q+f[4]*(1+.25*rk(ids[i])),0)*spellPow(),X={els,hex:F[0][3],hex2:F[n-1][3],hex3:F[1][3],D,a:aimDir(),n,ids};
   const [k,Zr]=fzResolve(ids);if(!Zr){msg('These will not join.','bad');return;}const name=Zr[0],desc=Zr[1];FZX=X;
-  X.name=name;castFx(ids[n-1]);P.castT=1;P.recoil=Math.max(P.recoil,.8);chainHud(name.toUpperCase()+'!',true);P.chainShow=2.4;
+  X.name=name;if(WZS&&!(WZ.jn&&WZ.jn.t>.1)){wzJoin(ids);WZ.jn.hand=1;}castFx(ids[n-1]);P.castT=1;P.recoil=Math.max(P.recoil,.8);chainHud(name.toUpperCase()+'!',true);P.chainShow=2.4;
   const known=meta.fzd=(meta.fzd||[]).filter(q=>FZ2[q]||ULT3[q]);let first=false;if(!known.includes(k)){known.push(k);first=true;save();}
   msg((n===2?'Fusion: ':'Ultimate: ')+name+'. '+desc+'.'+(first?' New! '+known.length+' of '+FZTOTAL()+' found.':''),'gold');
   sfx('zap');{const h=handP(X.a);fzGlow(h.x,h.y,h.z,.5,F[0][3],.35,{s1:2.2,star:1});}
@@ -11557,21 +11561,21 @@ function cast0(id){
   if(S.uniq&&CH.id!==S.uniq)return;
   /* double-tap a spell to start a fusion, triple-tap for a trinity; then tap the spells to fuse it with */
   if(P.arm&&!P.echo){const A=P.arm;
-    if(id===A.ids[0]){if(time-P.tapT<.45&&A.need===1&&A.ids.length===1){if(barSpells().length<3){msg('An ultimate needs three spells on your hotbar.','bad','fuse');return;}A.need=2;A.t=7;P.tapT=time;sfx('ward');armHud();return;}disarm('Fusion cancelled.');return;}
+    if(id===A.ids[0]){if(time-P.tapT<.45&&A.need===1&&A.ids.length===1){if(barSpells().length<3){msg('An ultimate needs three spells on your hotbar.','bad','fuse');return;}if(tomeWait()>.05){const w=Math.ceil(tomeWait());msg('The books are resting. An ultimate is ready again in '+w+' second'+(w>1?'s':'')+'.','bad','fuse');sfx('locked');return;}A.need=2;A.t=7;P.tapT=time;sfx('ward');armHud();return;}disarm('Fusion cancelled.');return;}
     if(A.ids.includes(id))return;
     
     if((P.cds[id]||0)>0){msg(S.n+' is not ready yet.','bad','fuse');sfx('locked');return;}
     const cost=A.ids.slice(1).concat(id).reduce((q,k)=>q+SK[k].cost,0);if(P.mana<cost){msg('Not enough mana to fuse.','bad','mana');sfx('locked');return;}
-    A.ids.push(id);A.need--;sfx('pickup');
+    A.ids.push(id);A.need--;sfx('pickup');if(WZS&&!wzBookOf(id))wzCall(id,parseInt(SK[id].col.slice(1),16),...wzSpot(null));
     if(A.need<=0&&A.ids.includes('raise')&&!canRaise(true)){msg('Nothing to raise and no thralls to change. Kill something first.','bad','raise');sfx('locked');disarm();return;}
     if(A.need<=0){const ids=A.ids;P.edgeT=EV()?6:4;if(CH.raise){P.lastSpell=ids.slice();const inf=infOf(ids);if(inf)for(const a of allies)infuse(a,inf);}P.fzPaid={cost:cost,ids:ids.slice()};P.mana-=cost;{const util=(ids.includes('raise')||ids.includes('lastgate'))&&!(ids.length===3&&ids.includes('haste')),big=util?0:ultCdFor(ids)*(PVP.on?.7:1)*(1-.06*rk('cdr'));P.cdMax=P.cdMax||{};for(const k of ids){P.cds[k]=Math.max(spellCd(k),big);P.cdMax[k]=P.cds[k];}}disarm();castFusion(ids);}else armHud();
     return;}
-  if(!P.echo&&P.tapId===id&&time-P.tapT<.45){if(barSpells().length<2){msg('You need a second spell to fuse.','bad','fuse');return;}P.tapT=time;P.arm={ids:[id],need:1,t:7};sfx('ward');armHud();return;}
+  if(!P.echo&&P.tapId===id&&time-P.tapT<.45){if(barSpells().length<2){msg('You need a second spell to fuse.','bad','fuse');return;}P.tapT=time;P.arm={ids:[id],need:1,t:7};sfx('ward');if(WZS&&!wzBookOf(id))wzCall(id,parseInt(SK[id].col.slice(1),16),...wzSpot(null));armHud();return;}
   P.tapId=id;P.tapT=time;
   if(!P.echo&&!P.tapHold&&(id==='lastgate'||id==='haste')&&barSpells().length>=2&&!(PVP.on&&pvMode()==='gun')){const t0=time;after(.46,()=>{if(P.tapId===id&&P.tapT===t0&&!P.arm&&state==='play'){P.tapHold=true;try{cast(id);}finally{P.tapHold=false;}}});return;}
   if((P.cds[id]||0)>0)return;
   if(P.mana<S.cost*(P.costM||1)*(PVP.on?PVB.cost:1)){msg('Not enough mana.','bad','mana');sfx('locked');return;}
-  wzTell(id,r,parseInt(String(S.col||'#b8a0ff').slice(1),16));
+  wzTell(id,r,parseInt(String(S.col||'#b8a0ff').slice(1),16));wzPlan(id);
   const a=aimDir(),lm=spellPow();
   if(id==='fireball'){
     shootProj({kind:'fireball',from:'p',x:P.x+a.x*.5,y:EY-.1+a.y*.5,z:P.z+a.z*.5,dx:a.x,dy:a.y,dz:a.z,spd:24,life:2.5,blast:3+.3*r,dmg:(40+15*r)*lm});wzSnd('fire');WZX.fireball(wzMe,a);flash(P.x+a.x,EY,P.z+a.z,0xff8020,2.5);P.recoil=Math.max(P.recoil,.5);
@@ -11646,7 +11650,7 @@ function cast0(id){
     if(!exitSpot()){msg('The gate has nowhere to open.','bad','gate');return;}
     const a=aimDir(),fl=Math.hypot(a.x,a.z)||1,dx=a.x/fl,dz=a.z/fl;let k=3.2;while(k>1&&blocked(P.x+dx*k,P.z+dz*k,.3))k-=.4;
     openGate(P.x+dx*k,P.z+dz*k,P.yaw,true);wzSnd('gate');WZX.gate(P.x+dx*k,P.z+dz*k);}
-  P.mana-=S.cost*(P.costM||1)*(PVP.on?PVB.cost:1);P.cds[id]=spellCd(id);castFx(id);
+  P.mana-=S.cost*(P.costM||1)*(PVP.on?PVB.cost:1);P.cds[id]=spellCd(id);castFx(id);try{tomeCast(id);}catch(e){console.warn('books',e);}
   P.edgeT=EV()?6:4;if(CH.raise){P.lastSpell=[id];const inf=infOf(P.lastSpell);if(inf)for(const a of allies)if(!a.els||[...a.els].join()!==[...inf.els].join())infuse(a,inf);}
   /* Mira: every spell is cast twice */
   if(CH.id==='mira'&&!P.echo&&id!=='pact'){const eid=id;after(.4,()=>{if(state!=='play')return;const cd=P.cds[eid],m=P.mana,tp=P.tapId,tt=P.tapT,ar=P.arm;P.cds[eid]=0;P.mana=1e9;P.echo=true;P.arm=null;try{cast(eid);}finally{P.echo=false;P.cds[eid]=cd;P.mana=Math.min(m,P.maxMana);P.tapId=tp;P.tapT=tt;P.arm=ar;}});}
@@ -12481,7 +12485,7 @@ function fx2Cast(hex){
   crT=0;castRing.visible=true;crMat.color.setHex(hex);crCore.material.color.setHex(hex);castRing.position.set(-.26,-.22,-.6);
   ringFx(P.x,P.z,.3,1.7,hex,.35,.06);}
 /* ===== ROOM PUZZLES, GATE PICKER, VERSION CHECK ===== */
-const GSV='3.20';
+const GSV='3.21';
 /* ---------- Last Gate + Haste: pick any floor 1-51 from a scroll list, or jump to a teammate ---------- */
 function openGatePick(){
   let S=$('gatepick');
@@ -12764,7 +12768,7 @@ function gateAnim(g,dt){
 function castHasteStop(ids){
   if(!ULT.haste)return false;const F=ids.filter(i=>FU[i]).map(i=>FU[i]),hx=(FU.haste&&FU.haste[3])||0xffd24a;
   const D=F.reduce((q,f,i)=>q+f[4],0)*spellPow(),X={els:new Set(F.map(f=>f[2])),hex:hx,hex2:hx,hex3:hx,D:D||60,a:aimDir(),n:3,ids,name:'Stopped World'};FZX=X;
-  castFx('haste');P.castT=1;P.recoil=Math.max(P.recoil,.8);chainHud('STOPPED WORLD!',true);P.chainShow=2.4;sfx('zap');sfx('roar');
+  if(WZS&&!(WZ.jn&&WZ.jn.t>.1)){wzJoin(ids);WZ.jn.hand=1;}castFx('haste');P.castT=1;P.recoil=Math.max(P.recoil,.8);chainHud('STOPPED WORLD!',true);P.chainShow=2.4;sfx('zap');sfx('roar');
   try{fzCutIn('Stopped World',hx);fzImpact(1);}catch(e){}P.tint=.55;
   msg('Ultimate: Stopped World. Any ultimate with Haste in it stops time'+(typeof KING_TS!=='undefined'&&KING_TS?', and breaks the King\'s hold.':'.'),'gold');
   try{ULT.haste[2](X);}catch(e){}try{ultOpen(X);}catch(e){}return true;}
@@ -17441,6 +17445,8 @@ const GSF={
   z_blink:(o,s)=>{gsAir(o,s,0,1,420,6800,1.5,.17,.93);gsTone(o,s,0,.26,240,1900,.17,31,.1,'up');gsThump(o,s,.17,.8,190,60,.014,.05);gsAir(o,s,.17,.9,5200,700,1.1,.2,.03);gsChime(o,s,.175,.4,1480,.18);gsChime(o,s,.2,.26,2220,.16);return .5;},
   z_drain:(o,s)=>{gsThump(o,s,.02,1,96,48,.03,.07);gsThump(o,s,.21,.8,88,44,.03,.07);for(let i=0;i<7;i++)gsAir(o,s,i*.06,.7,340+gsR()*380,900+gsR()*500,4,.075,.5);gsAir(o,s,0,.6,1800,500,1.1,.45,.1);gsTone(o,s,0,.14,300,140,.5,17,.2,'flat');gsDrive(o,1.5);return .6;},
   z_plague:(o,s)=>{gsAir(o,s,0,.9,220,520,1.2,.5,.3);for(let i=0;i<18;i++){const t=.03+gsR()*.75,f=190+gsR()*420;gsTone(o,s,t,.5*(1-t*.8),f,f*2.1,.05+gsR()*.04,0,0);}gsAir(o,s,.2,.5,700,240,1.4,.6,.2);gsDrive(o,1.3);return .95;},
+  z_book:(o,s)=>{/* paper: a book falls open */for(let i=0;i<6;i++)gsAir(o,s,.012+i*.028+gsR()*.012,.42*(1-i*.11),2500+gsR()*2400,1400,1.4,.02+gsR()*.022,.12);gsAir(o,s,0,.34,480,1700,1.2,.17,.6);gsThump(o,s,.02,.3,190,110,.012,.04);gsChime(o,s,.05,.1,1760,.2);return .34;},
+  z_join:(o,s)=>{/* three threads meet */gsAir(o,s,0,.8,480,5200,1.6,.42,.95);[[523,0],[659,.1],[784,.2]].forEach(([f,t])=>{gsChime(o,s,t,.3,f,.22);gsTone(o,s,t,.1,f/2,f/2*1.01,.3,6,.01,'up');});gsThump(o,s,.4,.8,170,52,.02,.1);[1046,1318,1568].forEach((f,i)=>gsChime(o,s,.4+i*.012,.34,f,.5));gsAir(o,s,.4,.7,4200,700,1.1,.3,.04);return 1.1;},
   z_haste:(o,s)=>{let t=0,g=.12;for(let i=0;i<9;i++){gsClack(o,s,t,.5+.05*i,i%2?'latch':'small',.008,.6);t+=g;g*=.8;}gsAir(o,s,.05,.7,500,4200,1.4,.55,.9);gsChime(o,s,.5,.4,1318,.3);gsChime(o,s,.56,.36,1976,.3);return .95;},
   z_meteor:(o,s)=>{gsTone(o,s,0,.3,760,84,.95,23,.06,'flat');gsAir(o,s,0,1,2400,220,1.1,1,.7);gsAir(o,s,.1,.8,160,420,1.2,.85,.9);gsBody(o,s,.02,.7,[[110,.8,.5,1]],1);for(let i=0;i<12;i++)gsClack(o,s,.1+gsR()*.7,.12+.2*gsR(),gsR()<.5?'plate':'wood',.01,.9);gsDrive(o,1.7);return 1.05;},
   z_shock:(o,s)=>{const v=1+gsN()*.05;gsCrack(o,s,.001,.7,1300,.004);gsBlast(o,s,.001,1.2,.05,3800,240,.06,[[120,1,1.2],[330,1.1,.7]]);gsThump(o,s,.001,1,120*v,40,.04,.14);for(let i=0;i<22;i++){const t=.02+Math.pow(gsR(),1.3)*.55;gsClack(o,s,t,.5*(1-t*1.4),gsR()<.6?'plate':'heavy2',.012+gsR()*.012,1);}gsAir(o,s,.02,.8,900,200,1,.5,.05);gsDrive(o,2);return .8;},
@@ -18252,7 +18258,7 @@ function buildCoverProps(){
  const it=(id,p,label,sub)=>'<button type="button"'+(id?' id="'+id+'"':'')+(p?' data-p="'+p+'"':'')+(id==='mmcont'?' hidden':'')+'>'+label+'<small>'+sub+'</small></button>';
  mm.innerHTML='<div id="mmfog"></div><div id="mmside"><nav id="mmnav">'+it('mmcont','','CONTINUE','')+it('','modes','GAME MODES','Classic, Horror, Hide & Seek')+it('','climb','NEW CLIMB','Choose who climbs and how hard')+it('','mp','MULTIPLAYER','Climb together or fight in the arena')+it('','opt','OPTIONS','Graphics, full screen, controller buttons')+it('','how','HOW TO PLAY','Controls, fusions and ultimates')+it('','cred','CREDITS','Who built the tower')+'</nav></div>'+
    '<div id="mmlogo"><svg viewBox="0 0 16 24" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="0" width="4" height="2" fill="#ff9426"/><rect x="5" y="2" width="6" height="4" fill="#3a3630"/><rect x="7" y="3" width="2" height="2" fill="#ffd24a"/><rect x="4" y="6" width="8" height="6" fill="#4a463e"/><rect x="7" y="8" width="2" height="2" fill="#ffb040"/><rect x="3" y="12" width="10" height="6" fill="#3e3a34"/><rect x="5" y="14" width="2" height="2" fill="#ff8a2a"/><rect x="9" y="14" width="2" height="2" fill="#ff8a2a"/><rect x="2" y="18" width="12" height="6" fill="#2e2a26"/><rect x="7" y="20" width="2" height="4" fill="#0a0806"/></svg><div><b>GLOOMSPIRE</b><i>EVERY FLOOR IS LOCKED</i></div></div>'+
-   '<div id="mmfoot"><div id="mmrec"></div><div id="mmstats"></div><div id="mmhint">↑ ↓ choose · Enter open · Esc back</div><div id="mmbuild">Gloomspire · Build 3.20</div><button type="button" id="mmlogb">▤ UPDATE LOG<i id="mmlogdot"></i></button></div>';
+   '<div id="mmfoot"><div id="mmrec"></div><div id="mmstats"></div><div id="mmhint">↑ ↓ choose · Enter open · Esc back</div><div id="mmbuild">Gloomspire · Build 3.21</div><button type="button" id="mmlogb">▤ UPDATE LOG<i id="mmlogdot"></i></button></div>';
  TI.appendChild(mm);
  const page=(id,title)=>{const d=document.createElement('div');d.className='mmpage';d.id='mmp-'+id;d.innerHTML='<div class="mmhead"><button type="button" class="mmback">◀ BACK</button><h2>'+title+'</h2></div>';TI.appendChild(d);return d;};
  const mv=(d,ids)=>{for(const id of ids){const e=typeof id==='string'?$(id):id;if(e)d.appendChild(e);}};
@@ -18265,7 +18271,8 @@ function buildCoverProps(){
  {const G=gmModes();pG.insertAdjacentHTML('beforeend','<div id="gmgrid">'+G.map(m=>'<button type="button" class="gmcard" data-gm="'+m.id+'"><span class="gmpic" style="background-image:url('+m.pic+')"><em>'+m.tag+'</em></span><b>'+m.t+'</b><small>'+m.d+'</small></button>').join('')+'</div>');
   pG.querySelectorAll('.gmcard').forEach(b=>b.addEventListener('click',()=>{try{sfx('key');}catch(e){}const id=b.dataset.gm;if(id==='classic')go('climb');else if(id==='horror')horStart('fac');else if(id==='hide')horStart('hide');}));}
  pK.insertAdjacentHTML('beforeend','<div id="mmcred"><p><b style="color:#ffd890">GLOOMSPIRE</b></p><p>A tower of stacked stone. Every floor is locked, every lift goes up, and every death drops you down the shaft.</p><p>Built in the browser with three.js. Music and sound are made live in Web Audio.</p><p>Thank you for climbing.</p></div>');
- {const LOGV='3.20',UL=[
+ {const LOGV='3.21',UL=[
+   ['3.21','29 Dec 2026',['Every spell now has a spellbook of its own, bound in the colour of its magic. It appears at a different place each time, casts, and stays to hover for a while. Books keep away from the crosshair, your weapon, the buttons and the bars.','Cast a second spell and a second book comes out, cast a third and a third book joins them. Then the three spells combine into an ultimate by themselves. The three books are still there afterwards.','After that the books rest. A thin line under your spells fills up until they can combine again. Choosing a fusion yourself with a double or triple tap still works.','Fireballs, lances, bolts and beams now leave from the book that cast them.']],
    ['3.20','29 Dec 2026',['All 28 spells look and sound new. Each one is made of real 3D pieces in layers: ice crystals run over the floor and lock foes in ice, stone teeth burst out of the ground, a meteor breaks through the ceiling and leaves a crater, a sword of light falls on your target, a black hole swallows whatever comes near.','A floating spellbook casts for you, because your hands are full. It rises on your left, opens, turns its pages, and the spell comes out of it. It closes and sinks away when you stop.','Lightning has real branching bolts, fire has real flames, and lances, darts and orbs are models you can see fly.','Every spell has a sound of its own, and so do its hits.','Fused spells, ultimates, traps and monster magic use the new effects too.','A ward lights up on the side you are hit on. Thorns lash back with a vine. Frozen foes stand in a block of ice that shatters.','In co-op you now see your friends\' real spells, not just a coloured ring.','Damage, cost, range and cooldown of every spell are the same as before.']],
    ['3.19','29 Dec 2026',['New HUD: smaller, cleaner and easy to read. The big bar at the bottom, the frames and the compass are gone, so you see more of the tower. Health, mana and breath are top left (a blue piece on the health bar is your shield), the map, keys and gold are top right.','A line at the top of the screen says what to do next: find the key, clear the room and how many are left, or go to the lift.','Every spell has its own picture, on your spell buttons, in the grimoire and on the spell cards. A spell goes dark while it recharges and pops when it is ready.','New crosshair for every weapon. The gap is how far your shots can stray, the shotgun ring is where the pellets land, it turns coral on an enemy, and the sword brackets turn gold when a foe is in reach. Slow weapons show a ring that fills until the next shot.','Pick your own crosshair shape and colour, and the size of the HUD, in Options or on the pause screen.','Enemies you hurt show a small health bar, and effects on you (shield, haste, curse and so on) show as small pictures with their time left.','Touch buttons have pictures now. Fire shows a bullet or a sword, Swap shows the weapon you would change to, and the orange ring round Fire fills until your weapon\'s special is ready. Tap the 1, 2, 3 tile to change your set of spells. Swiping it still works.','Fixed: if you moved or resized the touch buttons, the game forgot it every time you closed it. It remembers now.','A calmer screen: no big names across the middle for every special attack, softer colour washes, three lines of news at most, and the HUD steps aside when you pause or open a menu.']],
    ['3.18','29 Dec 2026',['All six swords have been rebuilt in 3D like the guns: a real ground edge and groove, a proper guard, grip and pommel, and your own gloved hand on it. The beast shows on the blade, in a badge on the guard and at the ends of its arms, and your rarity burns in marks along the steel.','All six sword attachments are now real 3D parts made of layers, on every sword: whetstones and a brighter edge, leather straps, a longer neck, a bolted row of teeth, a blood crystal with veins that creep up the blade, and a stacked pommel. They grow with every level, and come apart on the Choose 1 attachment screen.','Every sword now fights in its own way. The katana slices, the greatsword crashes down in two hands, the rapier stabs, the scimitar flows from side to side, and each cut runs into the next. The blade leaves a trail where it really went. Damage, speed and reach are the same as before.','Cuts look like cuts: a flash along the line of the blow and sparks that follow it. Hit a wall and you get sparks, chips of stone and a scratch. Parrying a shot rings and sparks.','Signature attacks have new looks: a ring of light for Whirlwind, blades of wind for Crescent Wave, a crack that runs along the floor for Ground Splitter, and a real cleaver spinning away for the Butcher.','Each sword has its own sounds: the swing, the cut, steel on stone, the parry and the draw. You can also hear and see other players and bots swing.','Co-op fix: two players with different graphics settings could get different monsters, keys and chests on the same floor. Now everyone gets the same ones.','Still no smoke and no extra screen shake.']],
@@ -18462,7 +18469,7 @@ function invSpellTap(id){
 }
 function renderInvFz(){
   const el=$('invfz');if(!el)return;const F=invFz;
-  if(!F){el.className='';el.innerHTML='<span>Fusions: double-tap a spell, then another, to see what they make. Triple-tap, then pick two more, for an ultimate.</span>';return;}
+  if(!F){el.className='';el.innerHTML='<span>Cast three different spells one after another and they combine. To choose a fusion yourself: double-tap a spell, then another. Triple-tap, then pick two more, for an ultimate.</span>';return;}
   const tot=F.ids.length+F.need,names=F.ids.map(i=>SK[i].n.toUpperCase()).concat(Array(F.need).fill('?')).join(' + ');
   el.className='live'+(tot===3?' ult':'');
   let h='<b>'+(tot===3?'ULTIMATE: ':'FUSION: ')+names+'</b>';
@@ -21729,7 +21736,7 @@ function hudUpdate(){
   hTx('gold',$('goldn'),String(P.gold));hSet('key',P.keys|0,v=>{$('keyn').textContent=v>1?String(v):'';$('hKey').hidden=!(v>0);});
   hSet('pad',(pad.on?1:0)+'_'+(HU.sb||0),hudKeys);const own=!isTouch||pad.on;for(let i=0;i<9;i++){const id=meta.bar[i],o=HU.sl[i];if(!id||!o||o.id!==id)continue;const cd=P.cds[id]||0,xm=(P.cdMax&&P.cdMax[id])||0;hTileSet(o,cd,Math.max(spellCd(id),xm),P.mana<SK[id].cost,false,own&&P.sel===id,xm>0&&cd>0);if(xm&&cd<=0)delete P.cdMax[id];}
   const w=curW();if(w){const sl=CLS[w.c].slot,cd=Math.max(0,P.sigCd[sl]||0);HU.spm[sl]=cd>0?Math.max(HU.spm[sl],cd):0;const f=cd>0?1-cd/HU.spm[sl]:1;hSet('spq',Math.round(f*40)/40,v=>{for(const id of['tfire','tfire2']){const b=$(id);if(b)b.style.setProperty('--sp',v);}});hTileSet(HU.sp,cd,HU.spm[sl],P.mana<10,cd<=0&&P.mana>=10);}
-  hudSkill();
+  hudSkill();{const w=tomeWait(),k=w>0?Math.round((1-w/Math.max(w,P.tomeM||w))*50)/50:1;hSet('tome',k,v=>{gameEl.style.setProperty('--tm',v);gameEl.classList.toggle('tomew',v<1);});}
   if(HU.n%3===0){hudFx();hTx('gift',$('hpas'),hudGift($('raise').hidden?'':$('raise').textContent));}
   if(HU.n%5===0){const g=hudGoal(),t=g?g[1]:'';if(t!==HU.goal){HU.goal=t;const e=$('hobj');e.hidden=!t;if(t){icSet(e.firstChild,g[0]);const same=t.replace(/\d+/g,'')===HU.gk;HU.gk=t.replace(/\d+/g,'');e.lastChild.textContent=t;if(!same){e.classList.remove('new','old');void e.offsetWidth;e.classList.add('new');}clearTimeout(HU.gt);HU.gt=setTimeout(()=>{e.classList.add('old');e.classList.remove('new');},7000);}}
     hSet('mode',PVP.on?'arena':'',v=>$('hud').classList.toggle('arena',!!v));hSet('prac',!!ARM.prac,v=>$('hud').classList.toggle('prac',v));}
@@ -21949,7 +21956,8 @@ function wzParts(dt){const A=WZ.P;let n=0;for(let i=0;i<A.length;i++){const p=A[
 function wzFx(d,fn,end,at){const f={t:-(at||0),d,fn,end};WZ.fx.push(f);return f;}
 /* ---- lightning: a jagged line that jumps about, with forks. a and b may move while it burns ---- */
 function wzJag(a,b,n,amp){const L=[a.x,a.y,a.z],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;for(let i=1;i<n;i++){const t=i/n,q=amp*Math.sin(Math.PI*Math.min(1,t*1.15));L.push(a.x+dx*t+wzR(-q,q),a.y+dy*t+wzR(-q,q),a.z+dz*t+wzR(-q,q));}L.push(b.x,b.y,b.z);return L;}
-function wzPath(L,w,col,k,tp){const n=L.length/3-1;for(let i=0;i<n;i++){const j=i*3,u=tp?1-tp*i/n:1,v=tp?1-tp*(i+1)/n:1,ex=.06;const dx=L[j+3]-L[j],dy=L[j+4]-L[j+1],dz=L[j+5]-L[j+2];wzL(WZC.bolt,L[j]-dx*ex,L[j+1]-dy*ex,L[j+2]-dz*ex,L[j+3]+dx*ex,L[j+4]+dy*ex,L[j+5]+dz*ex,w*u,col,k,0,w*v);}}
+const wzNear=(x,y,z)=>Math.min(1,.1+Math.hypot(x-wzv.x,y-wzv.y,z-wzv.z)*.3);/* thin close to the eye, full width from three metres on */
+function wzPath(L,w,col,k,tp){const n=L.length/3-1;for(let i=0;i<n;i++){const j=i*3,u=(tp?1-tp*i/n:1)*wzNear(L[j],L[j+1],L[j+2]),v=(tp?1-tp*(i+1)/n:1)*wzNear(L[j+3],L[j+4],L[j+5]),ex=.06;const dx=L[j+3]-L[j],dy=L[j+4]-L[j+1],dz=L[j+5]-L[j+2];wzL(WZC.bolt,L[j]-dx*ex,L[j+1]-dy*ex,L[j+2]-dz*ex,L[j+3]+dx*ex,L[j+4]+dy*ex,L[j+5]+dz*ex,w*u,col,k,0,w*v);}}
 function wzBolt(a,b,col,w,life,o){o=o||{};const len=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z),n=clamp(Math.round(len*1.3),4,WZ.low?8:13),am=clamp(len*.055,.1,.42)*(o.amp||1);let L=null,F=[],k=0;return wzFx(life,(u,t,dt)=>{k-=dt;if(k<=0||!L){k=.042;L=wzJag(a,b,n,am);F=[];const m=o.forks==null?(WZ.low?1:2+(len>6?1:0)):o.forks;for(let i=0;i<m;i++){const j=(1+(Math.random()*(n-1)|0))*3,l=wzR(.5,1.5)*Math.min(1,len*.2),dx=(b.x-a.x)/len,dy=(b.y-a.y)/len,dz=(b.z-a.z)/len;F.push(wzJag({x:L[j],y:L[j+1],z:L[j+2]},{x:L[j]+dx*l*.6+wzR(-l,l)*.8,y:Math.max(.05,L[j+1]+dy*l*.6+wzR(-l,l)*.6),z:L[j+2]+dz*l*.6+wzR(-l,l)*.8},4,l*.13));}}
     const f=(u<.7?1:1-(u-.7)/.3)*(.72+.28*Math.random());wzPath(L,w,col,f,o.tp||0);for(const q of F)wzPath(q,w*.6,col,f*.8,.75);},o.end,o.at);}
 /* ---- magic circles: two layers that turn against each other, a finger apart ---- */
@@ -22066,9 +22074,9 @@ function wzVfx(){for(const f of vfx){const k=f.wz;if(!k)continue;const m=f.m;if(
 const wzCol=hex=>[(hex>>16&255)/255,(hex>>8&255)/255,(hex&255)/255];
 /* ---- shots ---- */
 const WZSH={fireball:['s_fire',WC.fire],lance:['s_lance',WC.ice],missile:['s_dart',WC.pink],fusion:['s_orb',WC.vio],fire:['s_ember',WC.fire],hex:['s_hex',WC.vio],venom:['s_ven',WC.toxic],frost:['s_ice',WC.ice],breath:['s_none',WC.fire]};
-function wzShotMesh(o){/* the flying model */const S=WZSH[o.kind];if(!S||!WZS)return null;const c=o.col!=null?new T.Color(o.col).lerp(new T.Color(1,1,1),.25):null;const m=new T.Mesh(wzGeo(S[0],true),c?new T.MeshBasicMaterial({color:c,vertexColors:true,fog:false}):WZ.shot);o.wz=1;o.wc=o.col!=null?wzCol(o.col):S[1];o.wh=[];o.ws=Math.random()*9;return m;}
+function wzShotMesh(o){/* the flying model */const S=WZSH[o.kind];if(!S||!WZS)return null;const c=o.col!=null?new T.Color(o.col).lerp(new T.Color(1,1,1),.25):null;const m=new T.Mesh(wzGeo(S[0],true),c?new T.MeshBasicMaterial({color:c,vertexColors:true,fog:false}):WZ.shot);o.wz=1;o.wc=o.col!=null?wzCol(o.col):S[1];o.wh=[];o.ws=Math.random()*9;if(o.from==='p'&&WZ.hx!=null&&Math.hypot(o.x-P.x,o.z-P.z)<1.3&&(o.kind==='fireball'||o.kind==='lance'||o.kind==='missile'||o.kind==='fusion')){const H=WZ.hand;o.hx=H.x-o.x;o.hy=H.y-o.y;o.hz=H.z-o.z;}return m;}
 function wzRib(H,w,col,k){for(let i=0;i+1<H.length;i++){const a=H[i],b=H[i+1],u=1-i/H.length,v=1-(i+1)/H.length;wzL(WZC.rib,a[0],a[1],a[2],b[0],b[1],b[2],w*u,col,k*u,0,w*v);}}
-function wzShots(dt){for(const p of projs){if(!p.wz||!p.m)continue;const x=p.x,y=p.y,z=p.z,k=p.kind,c=p.wc,t=p.age+p.ws,dx=p.dx,dy=p.dy,dz=p.dz,H=p.wh,low=WZ.low,near=p.m.visible?1:.0;
+function wzShots(dt){for(const p of projs){if(!p.wz||!p.m)continue;let hw=0;if(p.hx!=null){const q=1-p.age/(p.kind==='fusion'?.4:.2);if(q>0){hw=q*q*(3-2*q);p.m.visible=true;}else p.hx=null;}const x=p.x+(hw?p.hx*hw:0),y=p.y+(hw?p.hy*hw:0),z=p.z+(hw?p.hz*hw:0),k=p.kind,c=p.wc,t=p.age+p.ws,dx=p.dx,dy=p.dy,dz=p.dz,H=p.wh,low=WZ.low,near=p.m.visible?1:.0;if(hw)p.m.position.set(x,y,z);
     if(k!=='breath'){p.hT=(p.hT||0)-dt;if(p.hT<=0&&p.spd>0){p.hT=.022;H.unshift([x,y,z]);if(H.length>(low?6:9))H.pop();}else if(H.length){H[0][0]=x;H[0][1]=y;H[0][2]=z;}}
     if(k==='fireball'||k==='fire'){const s=k==='fire'?.62:1,l=(1.05+.2*Math.sin(t*31))*s,f=WZC.fl0+((t*16|0)&3),g=WZC.fl0+((t*16+2|0)&3);p.m.rotateZ(dt*7);if(near){wzB(WZC.glow,x,y,z,1.7*s,0,c,.55,0);wzT(f,x+dx*.3*s,y+dy*.3*s,z+dz*.3*s,x-dx*l,y-dy*l,z-dz*l,.92*s,c,.95,.25);wzT(g,x+dx*.24*s,y+dy*.24*s,z+dz*.24*s,x-dx*l*.62,y-dy*l*.62,z-dz*l*.62,.6*s,[1,Math.min(1,c[1]*1.7),c[2]*2.2],.95,0);}
       if(p.spd>0&&Math.random()<dt*(low?26:60)){wzP(WZC.fl0+(Math.random()*4|0),x-dx*.3+wzR(-.12,.12)*s,y-dy*.3+wzR(-.12,.12)*s,z-dz*.3+wzR(-.12,.12)*s,dx*3+wzR(-.5,.5),wzR(.2,.9),dz*3+wzR(-.5,.5),wzR(.22,.42),.46*s,.08,c,{c2:WC.fire2,fr:12,r:wzR(-.5,.5)});if(Math.random()<.6)wzP(WZC.dot,x,y,z,wzR(-1,1),wzR(-.3,1.4),wzR(-1,1),wzR(.35,.8),.055,.02,WC.ember,{g:-.1});}}
@@ -22169,7 +22177,7 @@ const WZX={
   blades(C,d){/* three ghost swords */if(C.me)WZ.blN=(WZ.blN||0)+1;const my=WZ.blN,M=[],st={};wzRune(WZF.arc,C.x,C.z,2.3,1.4,WC.ghost,{fol:C.me,y:C.b||0,sp:2});for(let i=0;i<3;i++)M.push(wzM('spblade',C.x,C.y+1,C.z,{k:'ghost',d:d+.3,gr:.25,fa:.25,s:1.05,al:.9,em:.8,rc:[.1,.42,.32],ry:0}));
     wzFx(d,(u,t,dt,f)=>{const off=C.me&&(!(P.blades>0)||WZ.blN!==my);if(off){f.done=1;for(const m of M)m.done=1;return;}const w=C.me?time*5:t*5;for(let i=0;i<3;i++){const a=w+i*2.0944,x=C.x+Math.cos(a)*1.9,z=C.z+Math.sin(a)*1.9,y=C.y+.85+.12*Math.sin(t*3+i*2),m=M[i];if(m.m.wzo===m){m.m.position.set(x,y,z);m.m.rotation.set(.32,-a-1.5708,.55,'YXZ');}let px=x,pz=z;for(let j=1;j<=6;j++){const b=a-j*.13,X=C.x+Math.cos(b)*1.9,Z=C.z+Math.sin(b)*1.9;wzL(WZC.rib,px,y+.42,pz,X,y+.42,Z,.62*(1-j/7),WC.ghost,.5*(1-j/7),0,.62*(1-(j+1)/7));px=X;pz=Z;}}},()=>{for(const m of M)if(m.m.wzo===m)m.done=1;});},
   cut(e){/* a ghost blade passes through someone */const a=wzR(-.9,.9),y=(e.y||0)+e.h*.55;wzFx(.2,u=>{wzB(WZC.cres,e.x,y,e.z,1.5+.5*u,a,WC.ghost,1-u,0);});for(let i=0;i<4;i++)wzP(WZC.streak,e.x,y,e.z,wzR(-3,3),wzR(-.5,2.5),wzR(-3,3),.24,.08,.02,WC.ghost,{m:1,len:.06});},
-  breath(C,d){/* a drake's head made of embers rises out of the book and pours */if(!C.me)return;WZ.brN=(WZ.brN||0)+1;const M={x:0,y:0,z:0};wzM('dragon',P.x,EY,P.z,{d:d+.25,gr:.12,fa:.2,s:1.15,em:1.3,rc:[.4,.12,.02],upd(r,t){if(!(P.breathT>0)&&r.d>t+.2){r.d=t+.2;r.u.en.value=t;}const V=wzv,a=aimDir(),sh=Math.sin(time*50)*.004,f=1.12,R=.42,U=.13-.12*Math.min(1,t*5);r.m.position.set(P.x+a.x*f-V.rx*R-V.ux*U,EY+a.y*f-V.ry*R-V.uy*U+sh,P.z+a.z*f-V.rz*R-V.uz*U);r.m.rotation.set(-P.pitch+.1,P.yaw+Math.PI-.2,0,'YXZ');M.x=r.m.position.x+a.x*.36+V.rx*.06;M.y=r.m.position.y+a.y*.36;M.z=r.m.position.z+a.z*.36+V.rz*.06;}});
+  breath(C,d){/* a drake's head made of embers rises out of the book and pours */if(!C.me)return;WZ.brN=(WZ.brN||0)+1;const M={x:0,y:0,z:0};wzM('dragon',P.x,EY,P.z,{d:d+.25,gr:.12,fa:.2,s:1.15,em:1.3,rc:[.4,.12,.02],upd(r,t){if(!(P.breathT>0)&&r.d>t+.2){r.d=t+.2;r.u.en.value=t;}const V=wzv,a=aimDir(),sh=Math.sin(time*50)*.004,f=1.12,s0=(WZ.ha||-.3)<0?1:-1,R=s0*clamp(Math.abs(WZ.ha||.3)*1.25,.4,.62),U=clamp(-(WZ.hu||-.2)*1.1,-.2,.15)+.12*(1-Math.min(1,t*5));r.m.position.set(P.x+a.x*f-V.rx*R-V.ux*U,EY+a.y*f-V.ry*R-V.uy*U+sh,P.z+a.z*f-V.rz*R-V.uz*U);r.m.rotation.set(-P.pitch+.1,P.yaw+Math.PI-.2*s0,0,'YXZ');M.x=r.m.position.x+a.x*.36+V.rx*.06*s0;M.y=r.m.position.y+a.y*.36;M.z=r.m.position.z+a.z*.36+V.rz*.06*s0;}});
     const n=WZ.low?14:24;let L0=7;wzFx(d+.3,(u,t,dt)=>{if(!(P.breathT>0)&&t>.1)return;const a=aimDir(),e=aimPoint(a,8.5),l=Math.hypot(e.x-P.x,e.y-EY,e.z-P.z),on=Math.min(1,t/.16);L0+=(l-L0)*Math.min(1,dt*9);const X=P.x+a.x*L0,Y=EY+a.y*L0,Z=P.z+a.z*L0;for(let i=0;i<n;i++){const q=((t*1.9+i/n)%1)*on,w=Math.pow(q,.8),j=i*2.4+t*3,s=.16+2.15*w,o=.42*w,x=M.x+(X-M.x)*q+Math.cos(j)*o,y=M.y+(Y-M.y)*q+Math.sin(j)*o*.8,z=M.z+(Z-M.z)*q+Math.sin(j)*o;_wv[0]=1;_wv[1]=.86-.62*q;_wv[2]=.38*(1-q)*(1-q);const k=Math.min(1,q*7)*(1-q*q*q)*.72;wzB(WZC.fl0+((t*15+i|0)&3),x,y,z,s,j*.6,_wv,k,k*.2,s*1.2);}if(Math.random()<.6){const q=Math.random();wzP(WZC.dot,M.x+(X-M.x)*q,M.y+(Y-M.y)*q,M.z+(Z-M.z)*q,a.x*4+wzR(-1.4,1.4),wzR(.2,2),a.z*4+wzR(-1.4,1.4),wzR(.3,.7),.06,.02,WC.ember,{g:-.05});}wzB(WZC.glow,X,Y,Z,2.6,0,WC.fire,.5*on,0);});},
   rewind(C,H,x0,z0,x1,z1,y){/* your last three seconds, played backwards */const G=[];for(let i=H.length-1;i>=0;i-=2)G.push([H[i].x,H[i].z]);G.push([x1,z1]);y=y||0;wzFx(.75,u=>{for(let i=0;i<G.length;i++){const q=u*1.5-i/G.length*.5;if(q<=0||q>=1)continue;const k=Math.sin(q*3.14)*.8;wzB(WZC.glow,G[i][0],y+1.45,G[i][1],.5,0,WC.gold,k,0);wzL(WZC.beam,G[i][0],y+.1,G[i][1],G[i][0],y+1.35,G[i][1],.7,WC.gold,k*.7,0,.5);if(i)wzL(WZC.rib,G[i-1][0],y+.9,G[i-1][1],G[i][0],y+.9,G[i][1],.1,WC.gold,k*.6,0);}});
     for(const [x,z,d] of[[x0,z0,.8],[x1,z1,1.5]])wzFx(d,(u,t)=>{const g=Math.min(1,t/.16),k=Math.min(1,(1-u)*3),R=1.6*(1-Math.pow(1-g,3));wzF(WZF.time,x,y+.035,z,R,-t*.4,WC.gold,k,0);for(const [w,l] of[[-t*22,.62],[-t*5,.42]])wzO(WZS,WZC.spin,x+Math.sin(w)*l*R*.45,y+.06,z-Math.cos(w)*l*R*.45,Math.sin(w)*l*R*.55,0,-Math.cos(w)*l*R*.55,Math.cos(w)*.1,0,Math.sin(w)*.1,WC.gold,k,0);});
@@ -22179,75 +22187,25 @@ const WZX={
 /* ---- every frame ---- */
 function wzInit(){}/* everything starts by itself, see wzMake */
 function* wzMake(){const keep=WZSD,fl=yield* wzFloor(),at=yield* wzAtlas();WZ.shot=new T.MeshBasicMaterial({vertexColors:true,fog:false});WZD=new WzB(fl,4,120,true);WZS=new WzB(at,8,isTouch?760:1100,false);WZSD=keep;WZ.warm=4;WZ.q=['nova','spike','icecl','iceblk','icefrag','frag','rubble','meteor','crater','slabs','mush','lotus','bramble','hsword','spblade','hole','claw','dragon','leafs'].map(k=>()=>wzGeo(k)).concat(Object.keys(WZSH).map(k=>()=>wzGeo(WZSH[k][0],true)),[()=>{if(!WZHM)wzBookMake();}]);for(const k of['solid','ice','ghost']){const m=wzMesh(k);m.visible=true;WZ.wm=WZ.wm||[];WZ.wm.push(m);}{const m=new T.Mesh(wzGeo('s_none',true),WZ.shot);m.frustumCulled=false;scene.add(m);WZ.wm.push(m);}}
-function wzClear(){for(const f of WZ.P)WZ.free.push(f);WZ.P=[];WZ.fx=[];for(const r of WZ.mo.slice()){r.end=null;wzOff(r);}WZ.stc=null;}
+function wzClear(){for(const b of WZBK.slice())wzBookOff(b);if(WZHM)WZHM.P.length=0;WZ.jn=WZ.pl=null;P.tomes=[];for(const f of WZ.P)WZ.free.push(f);WZ.P=[];WZ.fx=[];for(const r of WZ.mo.slice()){r.end=null;wzOff(r);}WZ.stc=null;}
 function wzTick(dt){if(!WZS){if(WZ.bad)return;try{const G=WZ.mk||(WZ.mk=wzMake()),t0=performance.now();while(performance.now()-t0<5&&!WZS)G.next();}catch(e){WZ.bad=1;console.warn('spell pictures',e);}return;}if(WZ.L!==L){WZ.L=L;wzClear();}
-  WZ.low=fxLow();wzView();const V=wzv,q=.72,fx=-Math.sin(P.yaw)*Math.cos(P.pitch),fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*Math.cos(P.pitch);WZ.hand.x=V.x+fx*q-V.rx*.34-V.ux*.26;WZ.hand.y=V.y+fy*q-V.ry*.34-V.uy*.26;WZ.hand.z=V.z+fz*q-V.rz*.34-V.uz*.26;
+  WZ.low=fxLow();wzView();if(WZ.hb){WZ.hx=WZ.hb.x;WZ.hy=WZ.hb.y;}wzHand();
   try{const g=gkMat('gun').uniforms;WZL.kC.value.copy(g.kC.value).multiplyScalar(.62);WZL.aT.value.copy(g.aT.value).multiplyScalar(.6);WZL.aB.value.copy(g.aB.value).multiplyScalar(.6);}catch(e){}
   if(WZ.q&&WZ.q.length&&(WZ.qT=(WZ.qT||0)+1)%3===0)WZ.q.shift()();/* build one model every few frames, long before it is needed */
   if(state==='play'){wzFrozen();WZ.pr=(WZ.pr||0)-dt;if(WZ.pr<=0){WZ.pr=3;wzPre();}}
   const F=WZ.fx;let n=0;for(let i=0;i<F.length;i++){const f=F[i];f.t+=dt;if(f.t<0){F[n++]=f;continue;}if(f.done||f.t>=f.d){f.done=2;if(f.end)try{f.end();}catch(e){}continue;}try{f.fn(f.t/f.d,f.t,dt,f);}catch(e){if(window.__wzErr)window.__wzErr.push(String(e&&e.stack||e).slice(0,300));f.done=1;}F[n++]=f;}
   /* effects may start others while they run: those were put at the end */for(let i=F.length;i>n;i--)F.pop();
   wzVfx();wzParts(dt);wzModels(dt);wzShots(dt);const w=WZ.warm>0;if(w){WZ.warm--;if(!WZ.warm&&WZ.wm){for(const m of WZ.wm)if(!m.wzo)m.visible=false;WZ.wm=null;}}WZD.end(w);WZS.end(w);}
-/* ===== CASTING (3.20): the floating spellbook, the sound of every spell, and what friends see when you cast ===== */
+/* ===== CASTING (3.20): what is on the page for every spell, the sound of every spell, and what friends see when you cast. The spellbooks themselves are in m41 ===== */
 function wzZap(a,b,hex,n){/* the old thin lightning lines, now real bolts */if(WZ.fx.length>(WZ.low?46:100))return;const c=wzCol(hex);wzBolt({x:a.x,y:a.y,z:a.z},{x:b.x,y:b.y,z:b.z},c,n===2?.34:.2,n===2?.24:.16,{forks:n===2?undefined:0});if(n===2)wzFx(.2,u=>wzB(WZC.burst,b.x,b.y,b.z,1.3,u,c,1-u,0));}
 function wzCloud(c,dt){/* burning ground, poison and wells left by fused spells and enemies */const R=c.rad,k=Math.min(1,c.t*2);c.wq=(c.wq||0)-dt;c.wa=c.wa==null?Math.random()*6:c.wa;const go=c.wq<=0;if(go)c.wq=(WZ.low?.1:.045)*Math.max(.5,3/R);const a=wzR(0,6.283),r=Math.sqrt(Math.random())*R*.92,x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;
   if(c.well){wzF(WZF.void,c.x,.035,c.z,R,-time*1.4,WC.void,k*.45,0);if(go)wzP(WZC.streak,x,wzR(.1,2),z,0,0,0,.7,.1,.03,WC.vio,{m:1,len:.06,hx:{x:c.x,y:1.1,z:c.z}});}
   else if(c.col&&c.col[0]>.8){wzF(WZF.lava,c.x,.03,c.z,R*1.05,c.wa,WC.fire,k*.6,0);if(go&&wzFree(x,z))wzP(WZC.fl0,x,0,z,0,0,0,wzR(.5,.95),wzR(.4,.8),.12,WC.fire,{m:2,fr:11,a:.12,c2:WC.fire2});}
   else{wzF(WZF.pud,c.x,.03,c.z,R*1.1,c.wa,WC.toxic,k*.6,k*.6);if(go)wzP(WZC.bub,x,.08,z,0,wzR(.25,.7),0,wzR(.5,1),.06,wzR(.16,.32),WC.toxic,{a:.25});}}
-/* ---- the spellbook. Your hands are full, so it casts for you: it floats up on your left, opens, turns its pages and the spell rises out of it.
-   When you stop casting it closes and sinks out of view again. It never crosses the middle of the screen ---- */
 /* what is drawn for each spell: [circle, picture] */
 const WZHA={fireball:['fire','fl0'],lance:['frost','shard'],missiles:['arc','star'],orb:['arc','shell'],shock:['storm','chip'],breath:['fire','fl0'],plague:['leaf','skull'],nova:['frost','snow'],spikes:['storm','chip'],ring:['fire','fl0'],cry:['blood','eye'],meteor:['fire','fl0'],chain:['storm','zig'],smite:['holy','star'],blink:['void','spir'],rewind:['time','cog'],drain:['blood','drop'],hook:['arc','link'],pact:['blood','drop'],rift:['void','spir'],ward:['arc','hex'],haste:['time','chev'],mend:['leaf','plus'],sanct:['holy','petal'],thorns:['leaf','leaf'],storm:['storm','zig'],blades:['arc','cres'],lastgate:['holy','star']};
-let WZHM=null;const WZBW=.128,WZBH=.172,WZBD=.02;/* one page: width, height, and how thick the stack is */
-function wzBookMake(){const mat=gkMat('gun'),W=WZBW,H=WZBH,D=WZBD,LE=[0x5c1f1c,.34,0,4],LD=[0x3a1210,.24,0,4],PA=[0xb9a87c,.05,0,0],PB=[0x85744e,.05,0,0],IN=[0x4a3724,0,0,0],IR=[0x8a241a,0,0,0];
-  const mk=fn=>{const g=new GB(false);fn(g);return new T.Mesh(g.geo(g.parts.get('body'),'gun'),mat);};
-  /* half a book, open flat: s is 1 for the right half, -1 for the left. Spine along y at x=0, the pages look at you (+z) */
-  const half=s=>mk(g=>{const X=s*(W/2+.006);g.c(LE);g.box(W+.012,H+.016,.007,X,0,-D-.0035,.0025);g.c(LD);g.box(W-.012,H-.008,.002,X,0,-D-.0078,.0005);g.c(GKM.gold);
-      /* the outside: a brass frame, corner plates with studs, and a jewel */
-      for(const y of[-1,1]){g.box(W-.03,.0035,.0025,X,y*(H/2-.012),-D-.0085,.0008);g.box(.0035,H-.03,.0025,X+y*(W/2-.012),0,-D-.0085,.0008);}
-      for(const a of[-1,1])for(const b of[-1,1]){const cx=X+a*(W/2+.004),cy=b*(H/2+.006);g.ex('z',[[cx,cy],[cx-a*.03,cy],[cx-a*.022,cy-b*.01],[cx-a*.01,cy-b*.022],[cx,cy-b*.03]],.0125,0,0,-D-.0035,.0015);g.ball(.004,cx-a*.009,cy-b*.009,-D-.0105,7);g.ball(.0032,cx-a*.009,cy-b*.009,-D+.0035,7);}
-      g.c(GKM.brass);g.at(X,0,-D-.0085,Math.PI,0,0,q=>{q.lat('z',[[0,0],[.024,0],[.024,-.003],[.019,-.006],[.015,-.006],[.013,-.003],[0,-.003]].reverse(),0,0,0,12);});g.c([s>0?0x2f8fd8:0xd83a2a,1,.1,0,.55]).ball(.0115,X,0,-D-.011,8);
-      /* the pages: a stack with lines along its edge, a little rounded towards the spine */
-      for(let k=0;k<7;k++){const z=-D+(k+.5)*D/7,o=k===6?.0:.0012*(k%2);g.c(k%2?PB:PA);g.box(W-.004-o*2,H-o*2,D/7*1.02,s*(W/2-.001),0,z);}
-      g.c(PA);g.ex('y',[[s*.0,.0],[s*.004,.0035],[s*.022,.0045],[s*.06,.0026],[s*(W-.004),.0004],[s*(W-.004),-.002],[0,-.002]],H-.001,0,0,0);
-      /* writing: a heading in red, words of ink, a drawing on the left page. sf is how high the paper lies there */
-      const sf=x=>x<.022?.0045:x<.06?.0045-(x-.022)*.05:.0026-(x-.06)*.0345,bar=(x,y,w,h,c,a)=>{g.c(c);g.at(s*x,y,sf(x)+.0004,0,s*(x<.06?.05:.0345),a||0,q=>q.box(w,h,.0008,0,0,0));},words=(y,x0,x1,sd)=>{let x=x0,k=sd;while(x<x1-.008){k=(k*7+3)%11;const w=Math.min(.007+k*.0016,x1-x);bar(x+w/2,y,w,.0026,IN);x+=w+.0042;}};
-      if(s>0){bar(.05,.068,.052,.0048,IR);bar(.02,.05,.011,.0125,IR);for(let k=0;k<10;k++)words(.052-k*.0125,k<2?.032:.015,k%4===3?.082:.112,k+2);}
-      else{for(let k=0;k<4;k++)words(.068-k*.0125,.015,.112,k+5);for(let k=0;k<18;k++){const a=k/18*6.2832;bar(.064-Math.cos(a)*.036,-.03+Math.sin(a)*.036,.0135,.0028,IN,s*(a+1.5708)*-1);}for(let k=0;k<3;k++){const a=k*2.0944+1.5708;bar(.064-Math.cos(a+3.1416)*.018,-.03+Math.sin(a+3.1416)*.018,.0595,.0028,IN,(a+1.5708));}bar(.064,-.03,.008,.008,IR,.785);}
-    });
-  const R=half(1),L2=new T.Group(),S2=new T.Group(),B=new T.Group();L2.add(half(-1));
-  /* the spine: ribbed leather with gold bands. It turns half as far as the cover */
-  S2.add(mk(g=>{const O=e=>[[-.029,-D-.0015],[.029,-D-.0015],[.029,-D-.007-e],[.015,-D-.0125-e],[-.015,-D-.0125-e],[-.029,-D-.007-e]];g.c(LE);g.ex('y',O(0),H+.016,0,0,0,.002);g.c(GKM.gold);for(const y of[-.068,-.034,0,.034,.068])g.ex('y',O(.0018),.0052,0,y,0,.0012);}));
-  /* a ribbon to mark the page, and the clasp */
-  const rb=new T.Group();rb.add(mk(g=>{g.c([0xb0261c,.3,0,4,.05]);g.box(.009,.07,.0014,0,-.035,0);g.ex('z',[[-.0045,-.07],[.0045,-.07],[.0045,-.086],[0,-.079],[-.0045,-.086]],.0014,0,0,0);}));rb.position.set(.012,-H/2+.004,.004);
-  B.add(R,L2,S2,rb);
-  /* the pages in the air: three sheets that really bend */
-  const N=7,PG=[];for(let k=0;k<3;k++){const g=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(N*2*3),3),c=new T.BufferAttribute(new Float32Array(N*2*3),3),ix=[];for(let i=0;i<N-1;i++){const a=i*2;ix.push(a,a+2,a+1,a+1,a+2,a+3);}g.setAttribute('position',p);g.setAttribute('color',c);g.setIndex(ix);const m=new T.Mesh(g,WZ.pgm||(WZ.pgm=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})));m.visible=false;B.add(m);PG.push(m);}
-  B.visible=false;B.rotation.order='YXZ';B.traverse(o=>{o.frustumCulled=false;});vmScene.add(B);
-  WZHM={B,L:L2,S2,rb,PG,N,up:0,op:0,wm:3,fl:WZ.bt||9,P:[],S:new WzB(WZS.m.material.uniforms.m.value,8,46,false,vmScene),D:new WzB(WZD.m.material.uniforms.m.value,4,8,true,vmScene)};}
-function wzCast(id,hex){const h=WZHA[id]||['arc','star'];WZ.bf=WZF[h[0]];WZ.bs=WZC[h[1]];WZ.bid=id;WZ.bcol=wzCol(hex);WZ.bt=0;WZ.bk=1;if(WZHM)WZHM.fl=0;if(fLight.intensity<1.3)flash(P.x-Math.sin(P.yaw)*1.1,EY-.1,P.z-Math.cos(P.yaw)*1.1,hex,1.8);}
-const _wm=new T.Matrix4(),_wp=new T.Vector3(),_wq2=new T.Vector3(),_wr=new T.Vector3();
-function wzBook(dt){hand.visible=false;handLight.intensity=0;if(!WZHM){if(!WZS||WZ.bt==null)return;wzBookMake();}
-  const M=WZHM,B=M.B;if(M.wm>0&&!(WZ.bt<2)){/* draw it once, far out of sight, so the first cast does not stutter */M.wm--;B.visible=true;B.position.set(0,-40,-1);for(const m of M.PG)m.visible=true;M.S.end(true);M.D.end(true);if(!M.wm){B.visible=false;for(const m of M.PG)m.visible=false;}return;}M.wm=0;WZ.bt=(WZ.bt==null?9:WZ.bt)+dt;const pour=P.breathT>0&&WZ.bid==='breath',want=(WZ.bt<1.15||pour||P.arm)&&state==='play'?1:0;/* it also waits, open, while you choose a spell to fuse */
-  M.up+=((want?1:0)-M.up)*(1-Math.exp(-dt*(want?17:7)));M.op+=((want&&M.up>.3?1:0)-M.op)*(1-Math.exp(-dt*(want?19:12)));if(!want&&M.up<.012){B.visible=false;M.up=M.op=0;M.P.length=0;M.S.end();M.D.end();return;}
-  M.fl+=dt;WZ.bk=Math.max(0,(WZ.bk||0)-dt*3.2);const u=M.up,o=M.op,k=WZ.bk*WZ.bk,bob=Math.sin(time*2.3)*.007,sw=Math.sin(time*1.7+1);
-  /* it leans back like a book on a stand, and kicks when a spell leaves it */
-  B.visible=true;B.scale.setScalar(.9);B.position.set(-.3+.02*(1-o)-GA.sx*.25,-.222-.34*(1-u)+bob-k*.018,-.6-.03*k);B.rotation.set(-.62+.12*k+.05*sw,.3-.12*sw*.4-GA.sx*.8,.07+.03*sw);
-  const A=Math.PI*(1-o)*.985;M.L.rotation.y=A;M.S2.rotation.y=A/2;M.rb.rotation.z=.12*Math.sin(time*2.9)+GA.sx*3;M.rb.rotation.x=.25+.1*Math.sin(time*2.1);
-  /* turning pages */
-  const lit=GA.lit||1,c=WZ.bcol||WC.vio,W=WZBW-.004,H=WZBH/2-.001;for(let i=0;i<3;i++){const m=M.PG[i],q=(M.fl-.04-i*.075)/.3;if(!(q>0&&q<1)||o<.55){m.visible=false;continue;}m.visible=true;const e=q*q*(3-2*q),an=e*Math.PI,p=m.geometry.attributes.position,cl=m.geometry.attributes.color,bend=Math.sin(e*3.1416)*1.15;let x=0,z=.004,a=an-bend*.5;for(let j=0;j<M.N;j++){const f=(.5+.42*Math.abs(Math.cos(a)))*lit,g=.16*(1-q);for(const y of[0,1]){p.setXYZ(j*2+y,x,y?H:-H,z);cl.setXYZ(j*2+y,Math.min(1,.8*f+c[0]*g),Math.min(1,.71*f+c[1]*g),Math.min(1,.51*f+c[2]*g));}const st=W/(M.N-1);x+=Math.cos(a)*st;z+=Math.sin(a)*st;a+=bend/(M.N-1);}p.needsUpdate=cl.needsUpdate=true;}
-  /* light: the circle on the page, a second one that rises out of the book, the spell itself, letters that peel off the paper */
-  B.updateMatrix();_wm.copy(B.matrix);const at=(x,y,z)=>_wp.set(x,y,z).applyMatrix4(_wm);const ax=(x,y,z)=>{const e=_wm.elements;return [e[0]*x+e[4]*y+e[8]*z,e[1]*x+e[5]*y+e[9]*z,e[2]*x+e[6]*y+e[10]*z];};
-  const t=WZ.bt,gl=o*clamp(t/.08,0,1)*(pour?1:clamp((1.05-t)/.6,0,1)),put=(cell,x,y,z,R,rot,kk,cv)=>{const C=Math.cos(rot)*R,N2=Math.sin(rot)*R,p=at(x,y,z),r=ax(C,N2,0),v=ax(-N2,C,0);wzO(M.D,cell,p.x,p.y,p.z,r[0],r[1],r[2],v[0],v[1],v[2],c,kk,cv||0);};
-  if(gl>.01){const rs=1-Math.pow(1-clamp(t/.24,0,1),3),h=.03+.075*rs;put(WZ.bf,.064,-.002,.006,.056,time*.9,gl*.9,gl);put(WZF.arc,-.064,-.012,.006,.05,-time*.7,gl*.6,gl*.7);const lift=.012+.05*rs;put(WZ.bf,0,lift,h,(.045+.046*rs)*(1+.12*k),time*2.6,gl*.66);if(!WZ.low)put(WZF.arc,0,lift+.004,h+.026,.05*rs+.01,-time*4,gl*.5);
-    const S=M.S,b=(cell,p,s,rot,kk,cov,col,sy)=>{const C=Math.cos(rot)*s,N2=Math.sin(rot)*s;wzO(S,cell,p.x,p.y,p.z,C,N2,0,-N2*(sy||1),C*(sy||1),0,col||c,kk,cov||0);},pc=at(0,lift+.006,h+.045),X=pc.x,Y=pc.y,Z=pc.z,up=clamp((t-.03)/.12,0,1)*(1+.1*Math.sin(time*25)),out=pour?1:1-clamp((t-.42)/.3,0,1);
-    const fl=WZ.bs===WZC.fl0,cell=fl?WZC.fl0+((time*13|0)&3):WZ.bs,flat=fl||WZ.bs===WZC.skull||WZ.bs===WZC.drop||WZ.bs===WZC.plus||WZ.bs===WZC.eye;b(WZC.glow,{x:X,y:Y,z:Z-.01},.12*up,0,gl*.6);if(!pour&&out>0){b(cell,{x:X,y:Y+.012+.02*rs,z:Z},.046*up*(.6+.4*out),flat?.08*Math.sin(time*5):time*2.4,out,out*.4);if(t<.2)b(WZC.star,{x:X,y:Y,z:Z+.004},.16*(1-t/.2)+.02,time*3,1-t/.2);}
-    /* letters */
-    M.pt=(M.pt||0)-dt;if(M.pt<=0&&M.P.length<(WZ.low?7:16)&&(t<.7||pour)){M.pt=WZ.low?.07:.03;const q=at(wzR(-.11,.11),wzR(-.07,.07),.008),n=ax(0,0,1);M.P.push({x:q.x,y:q.y,z:q.z,vx:n[0]*.12+wzR(-.05,.05),vy:n[1]*.12+wzR(.03,.12),vz:n[2]*.1,t:0,d:wzR(.45,.9),c:WZC.r0+(Math.random()*8|0),r:wzR(-.6,.6)});}}
-  {const S=M.S,Q=M.P;let n=0;for(const p of Q){p.t+=dt;if(p.t>=p.d)continue;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.r+=dt;const f=p.t/p.d,s=.0125*(1-.4*f),C=Math.cos(p.r)*s,N2=Math.sin(p.r)*s;wzO(S,p.c,p.x,p.y,p.z,C,N2,0,-N2,C,0,c,Math.min(1,p.t*9)*(1-f),0);Q[n++]=p;}Q.length=n;}
-  M.S.end();M.D.end();}
 /* ---- sounds: [loudness, takes, the old beep to use until it is ready] ---- */
-const WZSN={fire:[.172,3,'fire'],lance:[.18,3,'frost'],missiles:[.16,2,'blink'],nova:[.14,2,'frost'],shatter:[.2,3,'frost'],ice:[.2,3,'frost'],dart:[.17,3,'hit'],orbhit:[.18,2,'boom'],chain:[.168,3,'zap'],strike:[.15,3,'zap'],storm:[.27,1,'zap'],blink:[.22,2,'blink'],drain:[.22,2,'mend'],plague:[.2,1,'fire'],haste:[.18,1,'ward'],meteor:[.185,1,'roar'],shock:[.2,2,'boom'],blades:[.16,1,'ward'],blade:[.14,3,'swing'],rift:[.2,1,'frost'],breath:[.25,1,'fire'],pact:[.12,1,'hurt'],ward:[.13,1,'ward'],mend:[.15,1,'mend'],ring:[.18,1,'fire'],spikes:[.24,2,'spike'],rewind:[.17,1,'blink'],smite:[.118,2,'zap'],orb:[.26,1,'ward'],thorns:[.32,1,'ward'],cry:[.13,1,'roar'],sanct:[.138,1,'mend'],hook:[.21,2,'blink'],gate:[.155,1,'bell']};
+const WZSN={fire:[.172,3,'fire'],lance:[.18,3,'frost'],missiles:[.16,2,'blink'],nova:[.14,2,'frost'],shatter:[.2,3,'frost'],ice:[.2,3,'frost'],dart:[.17,3,'hit'],orbhit:[.18,2,'boom'],chain:[.168,3,'zap'],strike:[.15,3,'zap'],storm:[.27,1,'zap'],blink:[.22,2,'blink'],drain:[.22,2,'mend'],plague:[.2,1,'fire'],haste:[.18,1,'ward'],meteor:[.185,1,'roar'],shock:[.2,2,'boom'],blades:[.16,1,'ward'],blade:[.14,3,'swing'],rift:[.2,1,'frost'],breath:[.25,1,'fire'],pact:[.12,1,'hurt'],ward:[.13,1,'ward'],mend:[.15,1,'mend'],ring:[.18,1,'fire'],spikes:[.24,2,'spike'],rewind:[.17,1,'blink'],smite:[.118,2,'zap'],orb:[.26,1,'ward'],thorns:[.32,1,'ward'],cry:[.13,1,'roar'],sanct:[.138,1,'mend'],hook:[.21,2,'blink'],gate:[.155,1,'bell'],book:[.1,2,'ui'],join:[.17,1,'bell']};
 function wzSnd(n,at){if(EVR.on)return;const S=WZSN[n];if(!S||!AC||muted)return;const now=AC.currentTime,L=WZ.sl||(WZ.sl={});if(now-(L[n]||-1)<.05)return;L[n]=now;const b=gsGet('z_'+n,S[1]);if(!b){sfx(S[2]);return;}const W=at?gsWhere(at.x,at.z):{k:1,pan:0,d:0};gsPlay(b,S[0]*(at?Math.min(1,W.k*1.35):1),{r:.96+Math.random()*.08,pan:W.pan*.8,lp:W.d>12?Math.max(1500,9000-W.d*260):0});}
 /* fused spells, ultimates and traps still ask for the old beeps by name: give them the new sounds too */
 for(const [k,n,g] of[['fire','fire',.7],['frost','ice',1],['zap','chain',.55],['blink','blink',.75],['ward','ward',.7],['mend','mend',.75]]){const old=SFX[k];SFX[k]=function(){if(!AC||muted)return;const b=WZS&&gsGet('z_'+n,WZSN[n][1]);if(!b)return old();const t=AC.currentTime,L=WZ.sl||(WZ.sl={});if(t-(L['o'+n]||-1)<.09)return;L['o'+n]=t;gsPlay(b,WZSN[n][0]*g,{r:.93+Math.random()*.14});};}
@@ -22261,6 +22219,146 @@ function wzRemote(o){const id=o.s,g=MP.others[o.id];if(!WZS||!SK[id]||!WZHA[id])
     meteor:()=>{const p=pnt(6);WZX.meteor(p,{x:X,z:Z});after(.95,()=>{if(state==='play')WZX.meteorHit(p);});},spikes:()=>{for(let i=1;i<=8;i++){const x=X+fx*i*1.4,z=Z+fz*i*1.4;if(solidAt(x,z))break;after(i*.045,()=>{if(state==='play')WZX.spikes(x,z,i,fx,fz);});}},blink:()=>{const d=7+2*r;let x=X,z=Z,q=0;while(q<d&&!blocked(x+fx*.25,z+fz*.25,PR)){x+=fx*.25;z+=fz*.25;q+=.25;}WZX.blink(X,Z,x,z,0);},rewind:()=>WZX.rewind(C,[],X,Z,X,Z,0),
     chain:()=>{let e=tgt(34);if(!e)return;let p=h;const seen=new Set();for(let i=0;i<=1+r&&e;i++){WZX.arc(p,mid(e),WC.arc);seen.add(e);p=mid(e);let n=null,d=9;for(const q of enemies){if(q.dead||seen.has(q))continue;const s=Math.hypot(q.x-e.x,q.z-e.z);if(s<d){d=s;n=q;}}e=n;}},smite:()=>{const e=tgt(34);if(e)WZX.smite(C,e);},drain:()=>{const e=tgt(22);if(e)WZX.drain(C,e,mid(e));},hook:()=>{const e=tgt(22);if(e)WZX.hook(C,e,mid(e));},lastgate:()=>{}};
   if(T2[id])try{T2[id]();}catch(e){}wzSnd({fireball:'fire',lastgate:'gate'}[id]||id,{x:X,z:Z});return true;}
+/* ===== THE SPELLBOOKS (3.21) =====
+   Your hands are full, so books cast for you. Every spell calls a book of its own: it appears in a free place near the edge of the screen, opens, turns its pages and the spell leaves it.
+   Then it stays and hovers, bound in the colour of its spell, and drifts to another place before the next cast. A second spell calls a second book, a third spell a third,
+   and three different spells one after another run together into an ultimate. The books are still there afterwards.
+   wzSpot looks for a place every time: never on the crosshair, the gun, a button, a bar or another book. WZBK holds the live books, P.tomes the spells that are waiting to combine. ===== */
+let WZHM=null;const WZBW=.128,WZBH=.172,WZBD=.02,WZBK=[],TOMEL=9;/* one page: width, height, how thick the stack is. TOMEL: how many seconds a book stays after its last cast */
+const WZBC={fire:0xa8380f,frost:0x1f63a0,arc:0x7a2ea4,storm:0x3c5488,leaf:0x33762a,blood:0x8c1022,void:0x44248a,time:0x96691c,holy:0xb8a46c};/* the leather for each kind of magic */
+function wzBookGeos(){const W=WZBW,H=WZBH,D=WZBD,LE=[0x5c1f1c,.34,0,4],LD=[0x3a1210,.24,0,4],PA=[0xb9a87c,.05,0,0],PB=[0x85744e,.05,0,0],IN=[0x4a3724,0,0,0],IR=[0x8a241a,0,0,0];
+  const mk=fn=>{const g=new GB(false);fn(g);return g.geo(g.parts.get('body'),'gun');};
+  /* half a book, open flat: s is 1 for the right half, -1 for the left. Spine along y at x=0, the pages look at you (+z) */
+  const half=s=>mk(g=>{const X=s*(W/2+.0105);g.c(LE);g.box(W+.021,H+.034,.007,X,0,-D-.0035,.0025);g.c(LD);g.box(W-.012,H-.008,.002,X,0,-D-.0078,.0005);g.c(GKM.gold);
+      /* the outside: a brass frame, corner plates with studs, and a jewel */
+      for(const y of[-1,1]){g.box(W-.03,.0035,.0025,X,y*(H/2-.012),-D-.0085,.0008);g.box(.0035,H-.03,.0025,X+y*(W/2-.012),0,-D-.0085,.0008);}
+      for(const a of[-1,1])for(const b of[-1,1]){const cx=X+a*(W/2+.0085),cy=b*(H/2+.0148);g.ex('z',[[cx,cy],[cx-a*.03,cy],[cx-a*.022,cy-b*.01],[cx-a*.01,cy-b*.022],[cx,cy-b*.03]],.0125,0,0,-D-.0035,.0015);g.ball(.004,cx-a*.009,cy-b*.009,-D-.0105,7);g.ball(.0032,cx-a*.009,cy-b*.009,-D+.0035,7);}
+      g.c(GKM.brass);g.at(X,0,-D-.0085,Math.PI,0,0,q=>{q.lat('z',[[0,0],[.024,0],[.024,-.003],[.019,-.006],[.015,-.006],[.013,-.003],[0,-.003]].reverse(),0,0,0,12);});g.c([s>0?0x2f8fd8:0xd83a2a,1,.1,0,.55]).ball(.0115,X,0,-D-.011,8);
+      /* the pages: a stack with lines along its edge, a little rounded towards the spine */
+      for(let k=0;k<7;k++){const z=-D+(k+.5)*D/7,o=k===6?.0:.0012*(k%2);g.c(k%2?PB:PA);g.box(W-.004-o*2,H-o*2,D/7*1.02,s*(W/2-.001),0,z);}
+      g.c(PA);g.ex('y',[[s*.0,.0],[s*.004,.0035],[s*.022,.0045],[s*.06,.0026],[s*(W-.004),.0004],[s*(W-.004),-.002],[0,-.002]],H-.001,0,0,0);
+      /* writing: a heading in red, words of ink, a drawing on the left page. sf is how high the paper lies there */
+      const sf=x=>x<.022?.0045:x<.06?.0045-(x-.022)*.05:.0026-(x-.06)*.0345,bar=(x,y,w,h,c,a)=>{g.c(c);g.at(s*x,y,sf(x)+.0004,0,s*(x<.06?.05:.0345),a||0,q=>q.box(w,h,.0008,0,0,0));},words=(y,x0,x1,sd)=>{let x=x0,k=sd;while(x<x1-.008){k=(k*7+3)%11;const w=Math.min(.007+k*.0016,x1-x);bar(x+w/2,y,w,.0026,IN);x+=w+.0042;}};
+      if(s>0){bar(.05,.068,.052,.0048,IR);bar(.02,.05,.011,.0125,IR);for(let k=0;k<10;k++)words(.052-k*.0125,k<2?.032:.015,k%4===3?.082:.112,k+2);}
+      else{for(let k=0;k<4;k++)words(.068-k*.0125,.015,.112,k+5);for(let k=0;k<18;k++){const a=k/18*6.2832;bar(.064-Math.cos(a)*.036,-.03+Math.sin(a)*.036,.0135,.0028,IN,s*(a+1.5708)*-1);}for(let k=0;k<3;k++){const a=k*2.0944+1.5708;bar(.064-Math.cos(a+3.1416)*.018,-.03+Math.sin(a+3.1416)*.018,.0595,.0028,IN,(a+1.5708));}bar(.064,-.03,.008,.008,IR,.785);}
+    }),
+  /* the spine: ribbed leather with gold bands. It turns half as far as the cover */
+  S=mk(g=>{const O=e=>[[-.029,-D-.0015],[.029,-D-.0015],[.029,-D-.007-e],[.015,-D-.0125-e],[-.015,-D-.0125-e],[-.029,-D-.007-e]];g.c(LE);g.ex('y',O(0),H+.034,0,0,0,.002);g.c(GKM.gold);for(const y of[-.076,-.038,0,.038,.076])g.ex('y',O(.0018),.0052,0,y,0,.0012);}),
+  /* a ribbon to mark the page */
+  B=mk(g=>{g.c([0xb0261c,.3,0,4,.05]);g.box(.009,.07,.0014,0,-.035,0);g.ex('z',[[-.0045,-.07],[.0045,-.07],[.0045,-.086],[0,-.079],[-.0045,-.086]],.0014,0,0,0);}),R=half(1),L=half(-1);
+  const m=new T.Matrix4().compose(new T.Vector3(.012,-H/2+.004,.004),new T.Quaternion().setFromEuler(new T.Euler(.3,0,.06)),new T.Vector3(1,1,1));
+  return {R,L,S,B,O:wzJoinGeo([[R],[L],[S],[B,m]])};}
+function wzJoinGeo(A){/* several parts in one piece: an open book that only hovers is one draw call */
+  let n=0;for(const [g]of A)n+=g.attributes.position.count;const D={position:[new Float32Array(n*3),3],normal:[new Int8Array(n*4),4],uv:[new Float32Array(n*2),2],gc:[new Uint8Array(n*4),4],gm:[new Uint8Array(n*4),4]},v=new T.Vector3();let o=0;
+  for(const [g,m]of A){const c=g.attributes.position.count;for(const k in D)D[k][0].set(g.attributes[k].array.subarray(0,c*D[k][1]),o*D[k][1]);
+    if(m){const P2=D.position[0],N=D.normal[0];for(let i=o;i<o+c;i++){v.set(P2[i*3],P2[i*3+1],P2[i*3+2]).applyMatrix4(m);P2[i*3]=v.x;P2[i*3+1]=v.y;P2[i*3+2]=v.z;v.set(N[i*4],N[i*4+1],N[i*4+2]).transformDirection(m);N[i*4]=v.x*127;N[i*4+1]=v.y*127;N[i*4+2]=v.z*127;}}o+=c;}
+  const q=new T.BufferGeometry();for(const k in D)q.setAttribute(k,new T.BufferAttribute(D[k][0],D[k][1],k!=='position'&&k!=='uv'));return q;}
+function wzDye(g,c){/* the same shape in another leather: only the colours are copied */const a=g.attributes,s=a.gc.array,m=a.gm.array,o=new Uint8Array(s),r=[(c>>16&255)/0x5c,(c>>8&255)/0x1f,(c&255)/0x1c];
+  for(let k=0;k<o.length;k+=4)if(m[k+3]===200&&!m[k+2])for(let j=0;j<3;j++)o[k+j]=Math.min(255,s[k+j]*r[j]);const q=new T.BufferGeometry();for(const n in a)q.setAttribute(n,n==='gc'?new T.BufferAttribute(o,4,true):a[n]);return q;}
+const wzBound=e=>{const M=WZHM,G=M.geo;return M.set[e]||(M.set[e]={R:wzDye(G.R,WZBC[e]),L:wzDye(G.L,WZBC[e]),S:wzDye(G.S,WZBC[e]),O:wzDye(G.O,WZBC[e])});};
+function wzBookMake(){const mat=gkMat('gun'),G=wzBookGeos(),rigs=[];
+  for(let i=0;i<4;i++){const B=new T.Group(),L=new T.Group(),S=new T.Group(),m=g=>{const q=new T.Mesh(g,mat);q.frustumCulled=false;return q;},r={B,L,S,own:null,el:'',R:m(G.R),l:m(G.L),s:m(G.S),b:m(G.B),O:m(G.O)};L.add(r.l);S.add(r.s);r.b.position.set(.012,-WZBH/2+.004,.004);B.add(r.R,L,S,r.b,r.O);B.visible=false;B.rotation.order='YXZ';B.matrixAutoUpdate=false;vmScene.add(B);rigs.push(r);}
+  /* the pages in the air, of all books together: up to eight sheets that really bend */
+  const N=7,X=8,g=new T.BufferGeometry(),ix=[];for(let k=0;k<X;k++)for(let i=0;i<N-1;i++){const a=k*N*2+i*2;ix.push(a,a+2,a+1,a+1,a+2,a+3);}
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(X*N*6),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(X*N*6),3));g.setIndex(ix);const pg=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}));pg.frustumCulled=false;pg.visible=false;vmScene.add(pg);
+  WZHM={geo:G,set:{},rigs,pg,N,X,n:0,wm:3,P:[],S:new WzB(WZS.m.material.uniforms.m.value,8,190,false,vmScene),D:new WzB(WZD.m.material.uniforms.m.value,4,26,true,vmScene)};}
+
+/* ---- where a book may be ---- */
+const WZSC={r:[],k:'',t:-1e9};
+function wzTaken(){/* what is already on the screen, in fractions of it: [left, top, right, bottom, how bad it is to cover it] */
+  const k=[HU.W,HU.H,HU.u,isTouch?1:0].join(),now=performance.now();if(WZSC.k===k&&now-WZSC.t<5000)return WZSC.r;WZSC.k=k;WZSC.t=now;const R=WZSC.r=[],g=gameEl.getBoundingClientRect(),W=g.width||1,H=g.height||1;
+  for(const [q,w]of[['#vit,#map,#hinfo,#hact .slot,#spells .slot,#touch button,#tspells .slot',1],['#hfx,#hpas,#mplist,#loadoutHud,#b2bar,#d2hud,#combo',.6],['#stick',.35]])for(const e of gameEl.querySelectorAll(q)){if(e.hidden||!e.offsetWidth)continue;const b=e.getBoundingClientRect();if(b.width<3||b.height<3||getComputedStyle(e).visibility==='hidden')continue;R.push([(b.left-g.left)/W,(b.top-g.top)/H,(b.right-g.left)/W,(b.bottom-g.top)/H,w]);}
+  R.push([.33,0,.67,.16,.8]);/* the lines of text at the top */return R;}
+function wzSpot(me){/* somewhere free, different every time. Fractions of the screen */
+  const R=wzTaken(),tall=HU.W<HU.H,w=tall?.12:.06,h=tall?.05:.1,zn=(x,y)=>(x<.34?0:x<.66?1:2)+(y<.42?0:y<.68?3:6),Q=[];for(let i=0;i<9;i++)Q.push(Math.random()*1.3);if(WZ.lz!=null)Q[WZ.lz]-=.5;/* a part of the screen is drawn first, then a place in it, so every corner gets its turn */let best=null,bs=-1e9;
+  for(let i=0;i<130;i++){const x=wzR(w,1-w),y=wzR(tall?.09:.185,1-h*.95),dx=Math.max(0,Math.abs(x-.5)-w*.8)/(tall?.32:.225),dy=Math.max(0,Math.abs(y-.5)-h*.8)/(tall?.2:.33);if(dx*dx+dy*dy<1)continue;/* the middle belongs to the fight */
+    if(y+h>(tall?.64:.53)&&x+w>(tall?.36:.5))continue;/* and this corner to your weapon */
+    let s=Math.random()*.3+Q[zn(x,y)];for(const q of R){const a=Math.min(x+w,q[2])-Math.max(x-w,q[0]),b=Math.min(y+h,q[3])-Math.max(y-h,q[1]);if(a>0&&b>0)s-=(.35+3*a*b/(4*w*h))*q[4];}
+    for(const b of WZBK){if(b===me||b.out)continue;const d=Math.hypot((x-b.bx)/(w*2.3),(y-b.by)/(h*2.1));s+=d<1?-1-6*(1-d):Math.min(.4,(d-1)*.13);}
+    if(me&&Math.hypot((x-me.x)/(w*2),(y-me.y)/(h*2))<1.2)s-=1;
+    if(s>bs){bs=s;best=[x,y];}}
+  best=best||[.24,.82];WZ.lz=zn(best[0],best[1]);return best;}
+
+/* ---- calling them ---- */
+function wzBookOff(b){b.r.B.visible=false;b.r.own=null;const i=WZBK.indexOf(b);if(i>=0)WZBK.splice(i,1);if(WZ.hb===b)WZ.hb=null;}
+const wzBookOf=id=>WZBK.find(q=>!q.out&&q.id===id);
+function wzCall(id,hex,x,y){/* the book of this spell: the one that is out, or a new one. Three at most: the one that has been idle longest leaves */
+  let b=wzBookOf(id);if(b)return b;if(!WZHM)wzBookMake();const live=WZBK.filter(q=>!q.out);
+  if(live.length>=3){let o=null;for(const q of live)if(!(P.arm&&P.arm.ids.includes(q.id))&&!(WZ.jn&&WZ.jn.b.includes(q))&&(!o||q.n<o.n))o=q;if(o)o.out=1;}
+  let r=WZHM.rigs.find(q=>!q.own);if(!r){const o=WZBK.slice().sort((a,c)=>(c.out-a.out)||(a.out?a.u-c.u:a.n-c.n))[0];r=o.r;wzBookOff(o);}
+  const h=WZHA[id]||['arc','star'];if(r.el!==h[0]){const g=wzBound(h[0]);r.el=h[0];r.R.geometry=g.R;r.l.geometry=g.L;r.s.geometry=g.S;r.O.geometry=g.O;}
+  b={id,r,c:wzCol(hex),cf:WZF[h[0]],cs:WZC[h[1]],x,y,bx:x,by:y,m:0,md:1,gp:null,t:9,f:9,g:9,gn:wzR(2.2,4.5),k:0,u:0,o:0,lv:TOMEL,n:WZ.bn=(WZ.bn||0)+1,sd:wzR(0,6.28),tl:wzR(-.13,.13),sp:x<.5?-1:1,out:0,mvd:1,px:0,py:0,pz:-.62};r.own=b;WZBK.push(b);wzSnd('book');return b;}
+function wzPlan(id){/* before a spell goes off: which book will cast it and where that book is, so bolts and beams start there */if(!WZS)return;const b=wzBookOf(id);if(b){WZ.pl=null;WZ.hx=b.x;WZ.hy=b.y;}else{const s=wzSpot(null);WZ.pl={id,x:s[0],y:s[1]};WZ.hx=s[0];WZ.hy=s[1];}wzHand();}
+function wzHand(){/* the point in the world where that book hangs in front of you */const V=wzv,q=.72,cp=Math.cos(P.pitch),fx=-Math.sin(P.yaw)*cp,fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*cp,t=Math.tan(cam.fov*.0087266)*q,a=(2*(WZ.hx==null?.27:WZ.hx)-1)*t*cam.aspect,b=(1-2*(WZ.hy==null?.8:WZ.hy))*t+.07,H=WZ.hand;WZ.ha=a;WZ.hu=b;H.x=V.x+fx*q+V.rx*a+V.ux*b;H.y=V.y+fy*q+V.ry*a+V.uy*b;H.z=V.z+fz*q+V.rz*a+V.uz*b;}
+function wzCast(id,hex){/* a spell has been cast */if(!WZHM)wzBookMake();let b=wzBookOf(id);if(!b){const p=WZ.pl&&WZ.pl.id===id?[WZ.pl.x,WZ.pl.y]:wzSpot(null);b=wzCall(id,hex,p[0],p[1]);}WZ.pl=null;WZ.hb=b;
+  b.c=wzCol(hex);b.t=0;b.f=0;b.k=1;b.lv=TOMEL;b.n=WZ.bn=(WZ.bn||0)+1;b.mvd=0;if(fLight.intensity<1.3)flash(P.x-Math.sin(P.yaw)*1.1,EY-.1,P.z-Math.cos(P.yaw)*1.1,hex,1.8);}
+function wzJoin(ids,wait){/* threads run out of these books, meet in front of you and become one spell. The books stay */if(!WZS)return;if(!WZHM)wzBookMake();
+  const b=ids.map(id=>wzBookOf(id)||wzCall(id,parseInt(SK[id].col.slice(1),16),...wzSpot(null)));WZ.jn={t:-(wait||0),d:.9,b,s:0};for(const q of b){q.lv=TOMEL+(wait||0)+1;q.mvd=1;}}
+
+/* ---- the rule: three different spells one after another combine, for free. Then the books rest as long as that ultimate would normally take to come back ---- */
+const tomeRest=ids=>Math.max(8,ultCdFor(ids)*(PVP.on?.7:1)*(1-.06*rk('cdr')));
+function tomeCast(id){
+  if(P.echo||P.arm||state!=='play'||PVP.on&&pvMode()==='gun')return;const A=P.tomes=(P.tomes||[]).filter(q=>q.id!==id&&time-q.t<TOMEL&&time>=q.t);
+  if(!FU[id]||id==='raise')return;A.push({id,t:time});while(A.length>3)A.shift();if(time<(P.tomeT||0))return;
+  if(A.length===2&&(meta.tipTome||0)<3&&barSpells().filter(q=>FU[q]&&q!=='raise').length>=3){meta.tipTome=(meta.tipTome||0)+1;save();msg('Two books are out. Cast a third spell and all three combine.','gold','tome');}
+  if(A.length<3)return;const ids=A.map(q=>q.id);if(!ids.includes('haste')&&!fzResolve(ids)[1])return;
+  const rest=tomeRest(ids),l=L;P.tomes=[];P.tomeT=time+rest;P.tomeM=rest;wzJoin(ids,.42);
+  after(.84,()=>{if(L!==l||state!=='play'||!(P.hp>0))return;if(P.arm){/* you started a fusion by hand in the meantime: that one goes first */P.tomeT=0;return;}
+    P.fzPaid=null;P.edgeT=EV()?6:4;if(CH.raise){P.lastSpell=ids.slice();const inf=infOf(ids);if(inf)for(const a of allies)infuse(a,inf);}castFusion(ids);for(const i of ids){const b=wzBookOf(i);if(b){b.k=1;b.lv=TOMEL;}}});
+}
+const tomeWait=()=>Math.max(0,(P.tomeT||0)-time);
+
+/* ---- drawing them. This runs with the picture of your weapon, in front of the world ---- */
+const _wm=new T.Matrix4(),_wp=new T.Vector3(),_wn=new T.Matrix4();
+function wzBook(dt){hand.visible=false;handLight.intensity=0;const M=WZHM;if(!M)return;const S=M.S,D=M.D;
+  if(M.wm>0&&!WZBK.length){/* draw everything once, far out of sight, so the first cast does not stutter */M.wm--;const r=M.rigs[0];r.B.visible=true;r.B.matrix.makeTranslation(0,-40,-1);r.B.matrixWorldNeedsUpdate=true;M.pg.visible=true;S.end(true);D.end(true);if(!M.wm){r.B.visible=false;M.pg.visible=false;}return;}M.wm=0;
+  if(!WZBK.length&&!M.P.length){if(M.pg.visible)M.pg.visible=false;S.end();D.end();return;}
+  const live=state==='play',hold=state==='pick',tf=Math.tan(vmCam.fov*.0087266),asp=vmCam.aspect,DP=.62,tall=asp<1?.82:clamp(asp/2.1,.8,1),low=WZ.low,J=WZ.jn,lit=GA.lit||1;M.n=0;
+  if(hold)dt=0;
+  if(J){const t0=J.t;J.t+=dt;if(t0<=0&&J.t>0){if(P.arm&&!J.hand)WZ.jn=null;else{wzSnd('join');for(const b of J.b){b.k=1;b.f=0;}}}else if(J.t>=J.d)WZ.jn=null;}
+  for(const b of WZBK.slice()){const r=b.r,arm=!!(P.arm&&P.arm.ids.includes(b.id)),jn=!!(WZ.jn&&WZ.jn.b.includes(b)),pour=P.breathT>0&&b.id==='breath',busy=arm||jn||pour;
+    b.t+=dt;b.f+=dt;b.g+=dt;b.k=Math.max(0,b.k-dt*3.2);if(!busy)b.lv-=dt;if(b.lv<=0||!live&&!hold)b.out=1;
+    const want=!b.out&&!((P.ads||0)>.45&&b.t>.8&&!busy)?1:0;/* through a scope there is no room for books */
+    b.u+=(want-b.u)*(1-Math.exp(-dt*(want?15:8)));b.o+=((want&&b.u>.34?1:0)-b.o)*(1-Math.exp(-dt*(want?18:14)));if(want&&b.o>.996)b.o=1;if(b.out&&b.u<.02){wzBookOff(b);continue;}
+    /* after a cast it drifts to another place, so the next spell comes from somewhere else */
+    if(b.m>0){b.m=Math.max(0,b.m-dt/b.md);const q=1-b.m,e=q*q*(3-2*q),G=b.gp,a=G[0]+G[1]*e,r=G[2]+(G[3]-G[2])*e,w=Math.min(1,Math.abs(G[1])*1.4),R=r+(Math.max(r,.84)-r)*w*Math.sin(q*3.1416);if(b.m>0){b.x=clamp(.5+.5*R*Math.cos(a),.055,.945);b.y=clamp(.5+.5*R*Math.sin(a),.12,.9);}else{b.x=b.bx;b.y=b.by;}}
+    else if(!b.mvd&&b.t>1.1&&!busy&&want){b.mvd=1;const s=wzSpot(b),u=2*b.x-1,v=2*b.y-1,u2=2*s[0]-1,v2=2*s[1]-1,a=Math.atan2(v,u),da=Math.atan2(v2,u2)-a;b.gp=[a,Math.atan2(Math.sin(da),Math.cos(da)),Math.hypot(u,v),Math.hypot(u2,v2)];b.bx=s[0];b.by=s[1];b.m=1;b.md=.8+.62*Math.abs(b.gp[1])+.6*Math.abs(b.gp[3]-b.gp[2]);b.f=0;}
+    if(b.g>b.gn){b.g=0;b.gn=wzR(2.4,5);}/* now and then it turns a page by itself */
+    const u=b.u,o=b.o,k=b.k*b.k,hot=busy?1:clamp((1.35-b.t)/.55,0,1),hs=hot*hot*(3-2*hot),bob=Math.sin(time*2.1+b.sd),sw=Math.sin(time*1.5+b.sd*2),e1=1-u,sc=(.43+.15*hs+.05*k)*tall*Math.pow(Math.max(.001,u),.6),fly=b.m>0?Math.sin((1-b.m)*3.1416):0;
+    b.px=(2*b.x-1)*tf*asp*DP+sw*.004-GA.sx*.22;b.py=(1-2*b.y)*tf*DP+bob*.0105-e1*.05-k*.008;b.pz=-DP-.03*k+.05*e1;
+    /* low on the screen it lies on its back like a book on a stand, high up it hangs and looks at you */
+    const rx=-.1-.56*clamp((b.y-.15)/.7,0,1)+.1*k+.05*sw+fly*.2,ry=(.5-b.x)*.95-.06*sw-GA.sx*.7+e1*2.3*b.sp+fly*.4*(b.gp&&b.gp[1]*Math.sin(b.gp[0]+b.gp[1]*.5)<0?1:-1),rz=(.5-b.x)*.2+b.tl+.035*bob;
+    r.B.visible=true;r.B.position.set(b.px,b.py,b.pz);r.B.rotation.set(rx,ry,rz);r.B.scale.setScalar(sc);r.B.updateMatrix();r.B.matrixWorldNeedsUpdate=true;
+    const flat=o===1;r.O.visible=flat;r.R.visible=r.L.visible=r.S.visible=r.b.visible=!flat;if(!flat){const A=Math.PI*(1-o)*.985;r.L.rotation.y=A;r.S.rotation.y=A/2;r.b.rotation.z=.12*Math.sin(time*2.9);r.b.rotation.x=.3;}
+    _wm.copy(r.B.matrix);const e=_wm.elements,at=(x,y,z)=>_wp.set(x,y,z).applyMatrix4(_wm),ax=(x,y,z)=>[e[0]*x+e[4]*y+e[8]*z,e[1]*x+e[5]*y+e[9]*z,e[2]*x+e[6]*y+e[10]*z],c=b.c,t=b.t;
+    /* turning pages */
+    if(o>.55){for(let i=0;i<3;i++){const q=(b.f-.04-i*.075)/.3;if(q>0&&q<1)wzSheet(M,q,lit,c,at);}if(b.g<.55&&b.f>.6)wzSheet(M,b.g/.55,lit,c,at);}
+    /* light: the circle on the page, one that rises out of the book, the spell itself, letters that peel off the paper */
+    const gl=o*clamp(t/.08,0,1)*(pour?1:clamp((1.05-t)/.6,0,1)),ready=P.tomes&&!tomeWait()&&P.tomes.some(q=>q.id===b.id&&time-q.t<TOMEL),idle=o*(1-gl)*(arm||jn?1:ready?.85:.4)*clamp((t-.5)/.6,0,1)*Math.min(1,b.lv*1.4+(b.out?0:.2)),f=idle*(.9+.1*Math.sin(time*5+b.sd));
+    const put=(cell,x,y,z,R,rot,kk,cv)=>{const C=Math.cos(rot)*R,N2=Math.sin(rot)*R,p=at(x,y,z),a1=ax(C,N2,0),v=ax(-N2,C,0);wzO(D,cell,p.x,p.y,p.z,a1[0],a1[1],a1[2],v[0],v[1],v[2],c,kk,cv||0);};
+    const pic=(cell,X,Y,Z,s,rot,kk,cov,col)=>{const C=Math.cos(rot)*s,N2=Math.sin(rot)*s;wzO(S,cell,X,Y,Z,C,N2,0,-N2,C,0,col||c,kk,cov||0);};
+    const fl=b.cs===WZC.fl0,cell=fl?WZC.fl0+((time*13+b.sd|0)&3):b.cs,still=fl||b.cs===WZC.skull||b.cs===WZC.drop||b.cs===WZC.plus||b.cs===WZC.eye;
+    if(gl>.01||f>.01){const w=Math.max(gl,f*.5),rs=gl>.01?1-Math.pow(1-clamp(t/.24,0,1),3):1;put(b.cf,.064,-.002,.006,.056,time*.9,w*.9,gl);if(!low||gl>.01)put(WZF.arc,-.064,-.012,.006,.05,-time*.7,w*.6,gl*.7);
+      const lift=.012+.05*rs,h=.03+.075*rs;if(gl>.01){put(b.cf,0,lift,h,(.045+.046*rs)*(1+.12*k),time*2.6,gl*.66);if(!low)put(WZF.arc,0,lift+.004,h+.026,.05*rs+.01,-time*4,gl*.5);}
+      const p=at(0,lift+.006,h+.045),X=p.x,Y=p.y,Z=p.z,q=sc/.9,up=clamp((t-.03)/.12,0,1)*(1+.1*Math.sin(time*25)),out=pour?1:1-clamp((t-.42)/.3,0,1);
+      if(gl>.01){pic(WZC.glow,X,Y,Z-.01,.12*q*up,0,gl*.6);if(!pour&&out>0){pic(cell,X,Y+(.012+.02*rs)*q,Z,.05*q*up*(.6+.4*out),still?.08*Math.sin(time*5):time*2.4,out,out*.4);if(t<.2)pic(WZC.star,X,Y,Z+.004,(.16*(1-t/.2)+.02)*q,time*3,1-t/.2);}}
+      if(f>.01&&!pour){/* resting: the sign of the spell hangs over the open page. Bright means it can combine */const Y2=Y-.012*q+bob*.004;pic(WZC.glow,X,Y2,Z-.006,.085*q,0,f*.42);pic(cell,X,Y2,Z,.034*q*(1+.05*bob),still?.06*sw:time*.8+b.sd,f*.95,f*.35);}
+      /* letters */
+      b.pt=(b.pt||0)-dt;if(dt>0&&b.pt<=0&&M.P.length<(low?12:34)&&(t<.7||pour||b.m>0||jn)){b.pt=low?.08:.035;const v=at(wzR(-.11,.11),wzR(-.07,.07),.008),n=ax(0,0,1);M.P.push({x:v.x,y:v.y,z:v.z,vx:n[0]*.13+wzR(-.04,.04),vy:n[1]*.13+wzR(.02,.09),vz:n[2]*.1,t:0,d:wzR(.45,.9),c:WZC.r0+(Math.random()*8|0),r:wzR(-.6,.6),k:c,s:.0135*q});}}}
+  {const Q=M.P;let n=0;for(const p of Q){p.t+=dt;if(p.t>=p.d)continue;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.r+=dt;const f=p.t/p.d,s=p.s*(1-.4*f),C=Math.cos(p.r)*s,N2=Math.sin(p.r)*s;wzO(S,p.c,p.x,p.y,p.z,C,N2,0,-N2,C,0,p.k,Math.min(1,p.t*9)*(1-f),0);Q[n++]=p;}Q.length=n;}
+  if(WZ.jn&&WZ.jn.t>0)wzThreads(S,D,WZ.jn);
+  {const g=M.pg.geometry;M.pg.visible=M.n>0;if(M.n){g.setDrawRange(0,M.n*(M.N-1)*6);g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=true;}}
+  S.end();D.end();}
+function wzSheet(M,q,lit,c,at){/* one page on its way from right to left */if(M.n>=M.X)return;const N=M.N,b=M.n++*N*2,p=M.pg.geometry.attributes.position,l=M.pg.geometry.attributes.color,W=WZBW-.004,H=WZBH/2-.001,e=q*q*(3-2*q),an=e*Math.PI,bend=Math.sin(e*3.1416)*1.15,st=W/(N-1);let x=0,z=.004,a=an-bend*.5;
+  for(let j=0;j<N;j++){const f=(.5+.42*Math.abs(Math.cos(a)))*lit,g=.16*(1-q);for(const y of[0,1]){const v=at(x,y?H:-H,z);p.setXYZ(b+j*2+y,v.x,v.y,v.z);l.setXYZ(b+j*2+y,Math.min(1,.8*f+c[0]*g),Math.min(1,.71*f+c[1]*g),Math.min(1,.51*f+c[2]*g));}x+=Math.cos(a)*st;z+=Math.sin(a)*st;a+=bend/(N-1);}}
+function wzThreads(S,D,J){/* three spells become one: a thread from every book, a line from book to book, and where they meet a short star. Thin and quick, you can see through all of it */
+  const t=J.t,es=x=>{x=clamp(x,0,1);return x*x*(3-2*x);},hd=es(t/.4),tl=es((t-.34)/.4),Z=-.62,CX=0,CY=-.01,n=WZ.low?8:14;
+  const seg=(cell,ax,ay,bx,by,w,w2,c,k)=>{const dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy)||1e-6,nx=-dy/l*.5,ny=dx/l*.5;S.q(cell,ax-nx*w,ay-ny*w,Z,bx-nx*w2,by-ny*w2,Z,bx+nx*w2,by+ny*w2,Z,ax+nx*w,ay+ny*w,Z,c,k,0);};
+  J.b.forEach((b,i)=>{const x0=b.px,y0=b.py+.03,dx=CX-x0,dy=CY-y0,l=Math.hypot(dx,dy)||1,ox=-dy/l,oy=dx/l,sg=i%2?-1:1,pt=q=>{const w=Math.sin(q*3.1416)*.075*sg+Math.sin(q*9-t*14)*.007*Math.sin(q*3.1416);return [x0+dx*q+ox*w,y0+dy*q+oy*w];};
+    if(tl<.99){let a=pt(tl);for(let j=1;j<=n;j++){const q=tl+(hd-tl)*j/n,p=pt(q),v=j/n;seg(WZC.rib,a[0],a[1],p[0],p[1],.009+.012*(v-1/n),.009+.012*v,b.c,.35+.6*v);a=p;}}
+    if(hd<1){const p=pt(hd),s=.026,c=Math.cos(time*6)*s,d=Math.sin(time*6)*s,fl=b.cs===WZC.fl0;wzO(S,WZC.glow,p[0],p[1],Z+.003,.05,0,0,0,.05,0,b.c,.8,0);wzO(S,fl?WZC.fl0+((time*13|0)&3):b.cs,p[0],p[1],Z+.004,fl?s:c,fl?0:d,0,fl?0:-d,fl?s:c,0,b.c,1,.3);}
+    const m=J.b[(i+1)%J.b.length];if(m!==b&&(J.b.length>2||i===0)){const k=Math.sin(clamp(t/J.d,0,1)*3.1416)*.4;seg(WZC.rib,b.px,b.py,m.px,m.py,.0065,.0065,b.c,k*(.75+.25*Math.sin(time*40+i)));}});
+  const v=(t-.37)/.42;if(v>0&&v<1){const f=(1-v)*(1-v),R=.045+.09*Math.sqrt(v),a=time*5,C=Math.cos(a)*R,N2=Math.sin(a)*R,b=J.b;wzO(D,WZF.arc,CX,CY,Z+.002,C,N2,0,-N2,C,0,b[b.length-1].c,f*.8,0);wzO(S,WZC.star,CX,CY,Z+.005,.05*(1-v)+.006,0,0,0,.05*(1-v)+.006,0,[1,1,1],f*.6,0);for(let i=0;i<b.length;i++){const q=a*.7+i/b.length*6.283;wzO(S,WZC.glow,CX+Math.cos(q)*R*.85,CY+Math.sin(q)*R*.85,Z+.003,.022,0,0,0,.022,0,b[i].c,f*.75,0);}}}
 fixBar();buildTitleLevel();resize();requestAnimationFrame(frame);
 })();
 </script>
