@@ -1964,7 +1964,7 @@ button.go { background: linear-gradient(180deg, #cf232a 0%, #821115 100%); borde
 
   <section id="title" class="screen">
     <h1 id="gtitle" style="cursor:pointer">GLOOMSPIRE</h1>
-    <p>A tower of stacked stone. Every floor is locked, every lift goes up, and every death drops you down the shaft to the bottom.</p>
+    <p>A tower of stacked stone. Every floor is locked, every lift goes up, and every death leaves a mark on you.</p>
     <p class="dim">Choose who climbs</p>
     <div id="chrow"><button id="chprev" type="button" aria-label="Previous five">&#9664;</button><div id="chars"></div><button id="chnext" type="button" aria-label="Next five">&#9654;</button></div>
     <p class="dim" id="chpage"></p>
@@ -3716,7 +3716,7 @@ const LORE=[
   ['Climb','The spire grows a floor for every floor you clear. Mira has done the arithmetic. Brakk says to climb anyway.']
 ];
 /* three difficulties. A room's host sets it for everyone in the room. */
-const DIFF=[{n:'Easy',d:'Foes have less health, hit softer and come in smaller packs. A fall costs a quarter of your gold, not half.',hp:.62,dmg:.52,pack:.8,elite:.4,spd:.92,trap:.55,rew:1,fall:.75},
+const DIFF=[{n:'Easy',d:'Foes have less health, hit softer and come in smaller packs. Dying takes a quarter of your gold, not half.',hp:.62,dmg:.52,pack:.8,elite:.4,spd:.92,trap:.55,rew:1,fall:.75},
   {n:'Medium',d:'The tower as it was built. A fair fight that sharpens with every floor.',hp:1,dmg:1,pack:1,elite:1,spd:1,trap:1,rew:1,fall:.5},
   {n:'Hard',d:'Tougher, faster, larger packs and more elites. Gold and experience come 15% faster.',hp:1.4,dmg:1.45,pack:1.25,elite:1.6,spd:1.08,trap:1.3,rew:1.15,fall:.5}];
 const DF=()=>DIFF[PVP.on?1:MP.on&&MP.diff!=null?MP.diff:meta.diff==null?1:meta.diff]||DIFF[1];
@@ -3897,7 +3897,7 @@ initLoadouts();
 const sens=()=>(meta.sens>0?meta.sens:1)*(1-(P.ads||0)*.62);
 let saveOk=true;const save=()=>{try{localStorage.setItem('gloomspire1',JSON.stringify(meta));}catch(e){saveOk=false;}};
 /* the climb itself is saved too: weapons, level, gold, attachments and floor survive quitting, dying and closing the game */
-function saveRun(){if(!P.gun&&!P.sword)return;if(PVP.on)return;meta.run={diff:MP.on&&MP.diff!=null?MP.diff:meta.diff==null?1:meta.diff,char:CH.id,floor:P.floor,lvl:P.lvl,xp:P.xp,gold:P.gold,kills:P.kills,att:P.att,gun:P.gun,sword:P.sword,hand:P.hand,fell:P.fell,boon:P.boon||{},curse:P.curse||0};save();}
+function saveRun(){if(!P.gun&&!P.sword)return;if(PVP.on)return;meta.run={diff:MP.on&&MP.diff!=null?MP.diff:meta.diff==null?1:meta.diff,char:CH.id,floor:P.floor,lvl:P.lvl,xp:P.xp,gold:P.gold,kills:P.kills,att:P.att,gun:P.gun,sword:P.sword,hand:P.hand,fell:P.fell,boon:P.boon||{},curse:P.curse||0,mark:P.mark||0,debt:P.debt||0,debtN:P.debtN||0,army:P.army||[]};save();}
 function contLabel(){const R=meta.run,b=$('cont');b.hidden=!R;if(R){const c=CHARS.find(c=>c.id===R.char)||CHARS[0];b.textContent='Continue: '+c.n+' · floor '+R.floor+' · level '+R.lvl+(R.diff!=null&&R.diff!==1&&DIFF[R.diff]?' · '+DIFF[R.diff].n:'');}if(MP.on&&MP.mode==='pvp'){b.hidden=true;$('start').textContent='Enter the arena';$('start').classList.add('go');return;}$('start').textContent=R?'New climb':'Enter the tower';$('start').classList.toggle('go',!R);}
 const pvSp=()=>CH.all?['fireball','blink']:CH.spells;
 const rk=id=>PVP.on?(CH.id==='king'&&SK[id]&&!SK[id].pve&&(id!=='raise'||CH.raise)&&(!SK[id].uniq||SK[id].uniq==='king')?SK[id].max:SK[id]?Math.min(SK[id].max,(SK[id].k==='spell'?(pvSp().includes(id)?2:0):0)+((PVP.gain&&PVP.gain[id])||0)):0):(id==='raise'&&!CH.raise?0:(meta.sk[id]||(CH.all&&SK[id]&&SK[id].k==='spell'?1:0)));
@@ -4319,10 +4319,10 @@ function thrall(c,inf){
   a.ally=true;a.awake=true;a.life=14;a.y=-1.4;a.rt=0;a.acd=.8;a.tg=null;a.adm0=a.adm=a.D.dmg*1.7*(1+.15*(P.floor-1))*Math.pow(1.05,P.floor-1)*(c.elite?1.5:1);a.name='Risen '+a.D.name;a.fast=1;a.haste=1;a.pc=[.45,.9,.3];allies.push(a);
   const hx=inf?inf.hex:0x7adf3a;pillarFx(c.x,c.z,.45,hx,.6,.5);ringFx(c.x,c.z,.3,1.8,hx,.45);burst(c.x,.3,c.z,16,[.45,.9,.3],2.5,.8,-.2);sfx('frost');if(inf)infuse(a,inf);return a;
 }
-function canRaise(inf){const room=maxThralls()-allies.length,near=corpses.some(c=>Math.hypot(c.x-P.x,c.z-P.z)<13);return (room>0&&near)||(!!inf&&allies.length>0);}
+function canRaise(inf){const room=maxThralls()-allies.filter(a=>!a.shadow).length,near=corpses.some(c=>Math.hypot(c.x-P.x,c.z-P.z)<13);return (room>0&&near)||(!!inf&&allies.length>0);}
 function raiseDead(inf){
   if(state!=='play'||!CH.raise)return false;const r=rk('raise')||1;
-  const room=maxThralls()-allies.length,near=corpses.filter(c=>Math.hypot(c.x-P.x,c.z-P.z)<13).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z)),n=Math.max(0,Math.min(room,near.length));
+  const room=maxThralls()-allies.filter(a=>!a.shadow).length,near=corpses.filter(c=>Math.hypot(c.x-P.x,c.z-P.z)<13).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z)),n=Math.max(0,Math.min(room,near.length));
   if(!n&&!(inf&&allies.length)){msg(room<=0?'Your thralls still stand.':'Nothing here to raise. The dead must be close and fresh.','bad','raise');return false;}
   sfx('roar');sfx('frost');const hx=inf?inf.hex:0x7adf3a;runeFx(P.x,P.z,1.6,hx,1.2,1);
   if(inf)for(const a of allies)infuse(a,inf);
@@ -5428,7 +5428,7 @@ function buildSlots(){
   HU.sb=(HU.sb||0)+1;
 }
 function recompute(){
-  P.maxHp=(PVP.on?150:CH.hp+(P.lvl-1)*10)+25*rk('vit')+8*(PVP.on?0:meta.hearts)+12*up('hp');P.maxMana=CH.mp+(PLV()-1)*4+20*rk('well')+10*up('mp');
+  P.maxHp=(PVP.on?150:CH.hp+(P.lvl-1)*10)+25*rk('vit')+8*(PVP.on?0:meta.hearts)+12*up('hp');if(!PVP.on&&P.mark)P.maxHp=Math.round(P.maxHp*(1-.15*P.mark));P.maxMana=CH.mp+(PLV()-1)*4+20*rk('well')+10*up('mp');
   P.hp=Math.min(P.hp,P.maxHp);P.mana=Math.min(P.mana,P.maxMana);
 }
 const xpNeed=l=>Math.round(180*Math.pow(l,2.45));
@@ -6015,7 +6015,7 @@ function kill(e){
   if(MP.on&&e.sid!=null&&!PVP.on){(MP.dead[P.floor]=MP.dead[P.floor]||{})[e.sid]=1;if(!KQ)mpSend({t:'ek',f:P.floor,i:e.sid});}
   if(KQ===2){e.deadT=9;if(e.M.aura)e.M.aura.visible=false;if(e.boss){hazards=[];if(L.arena)for(const b of L.arena.beams)b.g.visible=false;}
     if(e.room>=0){const rm=L.rooms[e.room];rm.alive--;if(rm.alive<=0)for(const d of L.doors)if(d.req===e.room&&d.open===0&&!d.opening)openDoor(d,true);}return;}
-  if(!KQ){P.kills++;mxKill(e);}sfx('kill');if(!e.boss&&!e.mini&&!e.pv&&ET[e.type]&&e.type!=='lootgob'&&e.type!=='mimic')(L.killed=L.killed||[]).push(e.type);if(CH.raise&&!KQ&&!e.boss&&!e.mini&&e.type!=='lootgob'){const c={x:e.x,z:e.z,type:e.type,elite:e.sc>1.2};after(.55,()=>{if(state==='play'&&allies.length<maxThralls())thrall(c,infOf(P.lastSpell));});}
+  if(!KQ){P.kills++;mxKill(e);soulKill();arSlain(e);}sfx('kill');if(!e.boss&&!e.mini&&!e.pv&&ET[e.type]&&e.type!=='lootgob'&&e.type!=='mimic')(L.killed=L.killed||[]).push(e.type);if(CH.raise&&!KQ&&!e.boss&&!e.mini&&e.type!=='lootgob'){const c={x:e.x,z:e.z,type:e.type,elite:e.sc>1.2};after(.55,()=>{if(state==='play'&&allies.filter(a=>!a.shadow).length<maxThralls())thrall(c,infOf(P.lastSpell));});}
   if(!KQ){chKill(e);if(!e.mini)comboUp(e);}if(e.M.aura)e.M.aura.visible=false;if(e.M.shd)e.M.shd.visible=false;
   {const c=e.D.blood,hx=(Math.min(255,c[0]*255)<<16)|(Math.min(255,c[1]*255)<<8)|Math.min(255,c[2]*255);ringFx(e.x,e.z,.2,e.r*3,hx,.4);sphereFx(e.x,e.y+e.h*.5,e.z,e.r*.5,e.r*1.4,hx,.2,.3);
     for(let i=0;i<8;i++)spark(e.x,e.y+e.h*.6,e.z,rnd(-1.5,1.5),rnd(2.5,5),rnd(-1.5,1.5),.7,[1,.8,.25],1);
@@ -11571,7 +11571,7 @@ U3('life','venom','void','Harvest Scarab','A glowing scarab flies out to your en
 });
 
 
-const fzKey=ids=>ids.length===2?(ids.includes('blink')&&ids.includes('rewind')?'blink+rewind':[FU[ids[0]][2],FU[ids[1]][2]].sort().join('+')):ids.map(i=>FU[i][2]).sort().join('+');
+const fzKey=ids=>ids.length===2?(ids.includes('blink')&&ids.includes('rewind')?'blink+rewind':[FU[ids[0]][2],FU[ids[1]][2]].sort().join('+')):arKey(ids)?'arise':ids.map(i=>FU[i][2]).sort().join('+');
 /* when two or three of the spells share an element there is no exact recipe, so pick (always the same one for the same spells) a recipe that holds every element they have */
 function fzResolve(ids){const T=ids.length===2?FZ2:ULT3;let k=fzKey(ids),Zr=T[k];if(Zr||ids.some(i=>!FU[i]))return [k,Zr||null];
   const u=[...new Set(ids.map(i=>FU[i][2]))];let c=Object.keys(T).filter(q=>{const p=q.split('+');return u.every(x=>p.includes(x));});
@@ -11673,7 +11673,7 @@ const R0=n=>n===2?4.4:6.2;
 function cast(id){const _s=SPC;SPC=true;try{return cast0(id);}finally{SPC=_s;}}
 function cast0(id){
   if(state!=='play'||!rk(id))return;
-  if(PVP.on&&pvMode()==='gun'){if(time>(P.noSpT||0)){P.noSpT=time+1.5;msg('Gun Only: spells are disabled.','bad','nosp');}return;}const S=SK[id],r=rk(id);
+  if(PVP.on&&pvMode()==='gun'){if(time>(P.noSpT||0)){P.noSpT=time+1.5;msg('Gun Only: spells are disabled.','bad','nosp');}return;}const S=SK[id],r=rk(id),AS=arStep(id);
   if(S.uniq&&CH.id!==S.uniq)return;
   /* double-tap a spell to start a fusion, triple-tap for a trinity; then tap the spells to fuse it with */
   if(P.arm&&!P.echo){const A=P.arm;
@@ -11690,7 +11690,7 @@ function cast0(id){
   P.tapId=id;P.tapT=time;
   if(!P.echo&&!P.tapHold&&(id==='lastgate'||id==='haste')&&barSpells().length>=2&&!(PVP.on&&pvMode()==='gun')){const t0=time;after(.46,()=>{if(P.tapId===id&&P.tapT===t0&&!P.arm&&state==='play'){P.tapHold=true;try{cast(id);}finally{P.tapHold=false;}}});return;}
   if((P.cds[id]||0)>0)return;
-  if(P.mana<S.cost*(P.costM||1)*(PVP.on?PVB.cost:1)){msg('Not enough mana.','bad','mana');sfx('locked');return;}
+  if(!AS&&P.mana<S.cost*(P.costM||1)*(PVP.on?PVB.cost:1)){msg('Not enough mana.','bad','mana');sfx('locked');return;}
   wzTell(id,r,parseInt(String(S.col||'#b8a0ff').slice(1),16));wzPlan(id);
   const a=aimDir(),lm=spellPow();
   if(id==='fireball'){
@@ -11720,10 +11720,10 @@ function cast0(id){
       shootProj({kind:'missile',from:'p',x:P.x+a.x*.4+rx*o*.5,y:EY-.1,z:P.z+a.z*.4+rz*o*.5,dx:dx/l,dy:dy/l,dz:dz/l,spd:17,life:2.6,dmg:(14+5*r)*lm,tgt:tg});}
     wzSnd('missiles');WZX.missiles(wzMe,a);
   }else if(id==='drain'){
-    const e=aimTarget(a,22);if(!e){msg('No target in sight.','bad','tgt');return;}
-    const dmg=(20+10*r)*lm,to={x:e.x,y:e.y+e.h*.55,z:e.z};
+    const e=aimTarget(a,22);if(!e&&!AS){msg('No target in sight.','bad','tgt');return;}
+    if(e){const dmg=(20+10*r)*lm,to={x:e.x,y:e.y+e.h*.55,z:e.z};
     WZX.drain(wzMe,e,to);
-    hurtEnemy(e,dmg);P.hp=Math.min(P.maxHp,P.hp+dmg*.5);wzSnd('drain');
+    hurtEnemy(e,dmg);P.hp=Math.min(P.maxHp,P.hp+dmg*.5);}wzSnd('drain');
   }else if(id==='plague'){
     const pt=aimPoint(a,6);clouds.push({x:pt.x,z:pt.z,t:5,tick:0,dps:(12+8*r)*lm,rad:3.4,wz:1});wzSnd('plague',pt);WZX.plague(pt);
   }else if(id==='haste'){
@@ -11766,7 +11766,7 @@ function cast0(id){
     if(!exitSpot()){msg('The gate has nowhere to open.','bad','gate');return;}
     const a=aimDir(),fl=Math.hypot(a.x,a.z)||1,dx=a.x/fl,dz=a.z/fl;let k=3.2;while(k>1&&blocked(P.x+dx*k,P.z+dz*k,.3))k-=.4;
     openGate(P.x+dx*k,P.z+dz*k,P.yaw,true);wzSnd('gate');WZX.gate(P.x+dx*k,P.z+dz*k);}
-  P.mana-=S.cost*(P.costM||1)*(PVP.on?PVB.cost:1);P.cds[id]=spellCd(id);castFx(id);try{tomeCast(id);}catch(e){console.warn('books',e);}
+  P.mana-=AS?0:S.cost*(P.costM||1)*(PVP.on?PVB.cost:1);P.cds[id]=spellCd(id);castFx(id);try{tomeCast(id);}catch(e){console.warn('books',e);}
   P.edgeT=EV()?6:4;if(CH.raise){P.lastSpell=[id];const inf=infOf(P.lastSpell);if(inf)for(const a of allies)if(!a.els||[...a.els].join()!==[...inf.els].join())infuse(a,inf);}
   /* Mira: every spell is cast twice */
   if(CH.id==='mira'&&!P.echo&&id!=='pact'){const eid=id;after(.4,()=>{if(state!=='play')return;const cd=P.cds[eid],m=P.mana,tp=P.tapId,tt=P.tapT,ar=P.arm;P.cds[eid]=0;P.mana=1e9;P.echo=true;P.arm=null;try{cast(eid);}finally{P.echo=false;P.cds[eid]=cd;P.mana=Math.min(m,P.maxMana);P.tapId=tp;P.tapT=tt;P.arm=ar;}});}
@@ -12600,7 +12600,7 @@ function fx2Cast(hex){
   crT=0;castRing.visible=true;crMat.color.setHex(hex);crCore.material.color.setHex(hex);castRing.position.set(-.26,-.22,-.6);
   ringFx(P.x,P.z,.3,1.7,hex,.35,.06);}
 /* ===== ROOM PUZZLES, GATE PICKER, VERSION CHECK ===== */
-const GSV='3.35';
+const GSV='3.38';
 /* ---------- Last Gate + Haste: pick any floor 1-51 from a scroll list, or jump to a teammate ---------- */
 function openGatePick(){
   let S=$('gatepick');
@@ -18275,7 +18275,7 @@ function buildCoverProps(){
  const it=(id,p,label,sub)=>'<button type="button"'+(id?' id="'+id+'"':'')+(p?' data-p="'+p+'"':'')+(id==='mmcont'?' hidden':'')+'><span>'+label+'<small>'+sub+'</small></span></button>';
  mm.innerHTML='<div id="mmfog"></div><div id="mmside"><nav id="mmnav">'+it('mmcont','','Continue','')+it('','climb','New climb','Choose who climbs and how hard')+it('','mp','Play with friends','Climb together or fight in the arena')+it('','modes','Horror and more','Three ways to play')+it('','opt','Settings','Picture, sound, buttons, controller')+it('','how','How to play','Everything on five pages')+it('','ex','Extras','The story, what is new, credits')+'</nav></div>'+
    '<div id="mmlogo"><svg viewBox="0 0 16 24" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="0" width="4" height="2" fill="#ff9426"/><rect x="5" y="2" width="6" height="4" fill="#3a3630"/><rect x="7" y="3" width="2" height="2" fill="#ffd24a"/><rect x="4" y="6" width="8" height="6" fill="#4a463e"/><rect x="7" y="8" width="2" height="2" fill="#ffb040"/><rect x="3" y="12" width="10" height="6" fill="#3e3a34"/><rect x="5" y="14" width="2" height="2" fill="#ff8a2a"/><rect x="9" y="14" width="2" height="2" fill="#ff8a2a"/><rect x="2" y="18" width="12" height="6" fill="#2e2a26"/><rect x="7" y="20" width="2" height="4" fill="#0a0806"/></svg><div><b>GLOOMSPIRE</b><i>EVERY FLOOR IS LOCKED</i></div></div>'+
-   '<div id="mmfoot"><div id="mmrec"></div><div id="mmwho"></div><div id="mmstats"></div><div id="mmhint">↑ ↓ choose · Enter open · Esc back</div><div id="mmbuild">Gloomspire · Build 3.35</div><button type="button" id="mmlogb"><b>What is new</b><span>Every build, newest first.</span><i id="mmlogdot"></i></button></div>';
+   '<div id="mmfoot"><div id="mmrec"></div><div id="mmwho"></div><div id="mmstats"></div><div id="mmhint">↑ ↓ choose · Enter open · Esc back</div><div id="mmbuild">Gloomspire · Build 3.38</div><button type="button" id="mmlogb"><b>What is new</b><span>Every build, newest first.</span><i id="mmlogdot"></i></button></div>';
  TI.appendChild(mm);
  const page=(id,title)=>{const d=document.createElement('div');d.className='mmpage';d.id='mmp-'+id;d.innerHTML='<div class="mmhead"><button type="button" class="mmback">◀ Back</button><h2>'+title+'</h2></div>';TI.appendChild(d);return d;};
  const mv=(d,ids)=>{for(const id of ids){const e=typeof id==='string'?$(id):id;if(e)d.appendChild(e);}};
@@ -18287,8 +18287,11 @@ function buildCoverProps(){
  mv(pH,['howto']);mv(pM,['mpbox','mpstat']);
  {const G=gmModes();pG.insertAdjacentHTML('beforeend','<div id="gmgrid">'+G.map(m=>'<button type="button" class="gmcard" data-gm="'+m.id+'"><span class="gmpic" style="background-image:url('+m.pic+')"><em>'+m.tag+'</em></span><b>'+m.t+'</b><small>'+m.d+'</small></button>').join('')+'</div>');
   pG.querySelectorAll('.gmcard').forEach(b=>b.addEventListener('click',()=>{try{sfx('key');}catch(e){}const id=b.dataset.gm;if(id==='classic')go('climb');else if(id==='horror')horStart('fac');else if(id==='hide')horStart('hide');}));}
- pK.insertAdjacentHTML('beforeend','<div id="mmcred"><p><b style="color:#ffd890">GLOOMSPIRE</b></p><p>A tower of stacked stone. Every floor is locked, every lift goes up, and every death drops you down the shaft.</p><p>Built in the browser with three.js. Music and sound are made live in Web Audio.</p><p>Thank you for climbing.</p></div>');
- {const LOGV='3.35',UL=[
+ pK.insertAdjacentHTML('beforeend','<div id="mmcred"><p><b style="color:#ffd890">GLOOMSPIRE</b></p><p>A tower of stacked stone. Every floor is locked, every lift goes up, and every death leaves a mark on you.</p><p>Built in the browser with three.js. Music and sound are made live in Web Audio.</p><p>Thank you for climbing.</p></div>');
+ {const LOGV='3.38',UL=[
+   ['3.38','31 Dec 2026',['Arise is now an ultimate: cast Gravity Well, Life Drain and Spirit Blades. The Arise button is gone.','Foes you slay are captured by themselves. Your army holds the latest 8.']],
+   ['3.37','31 Dec 2026',['New move: Arise. Slain foes leave a shadow. Stand near and press the button to capture it (up to 8).','Press again and your whole shadow army rises at once and fights for you for 22 seconds. They stay yours for the rest of the climb.']],
+   ['3.36','31 Dec 2026',['Dying no longer sends you back to floor 1. You rise on the same floor and keep your level.','The price is a Death Mark: 15% less health for each, up to four, and your lost gold stays with your soul.','Slay 10 foes to win the gold back and lift a mark. Reaching the next floor also lifts one.']],
    ['3.35','31 Dec 2026',['The minimap now opens and closes while you are walking or holding the joystick.']],
    ['3.34','31 Dec 2026',['Enemies held by an ultimate now really do what it says. Before, whoever was held folded over backwards onto the floor.','Poisoned Banquet has a proper table with chairs. Your guests sit down, lift their goblets, drink, and are thrown to the floor when the table goes over.','Sleepers lie down, those told to kneel do, the frightened run with their hands up, and whoever is carried, hung or thrown kicks and struggles.','A spell that marches enemies along makes them walk with real steps, and a push slides them instead of jumping them to a new place.','Masks sit on faces, crowns on heads. Inside an enemy (Unwelcome Guest) its body no longer covers your view.','The ice knights and the crowned soul have new bodies, and your phantoms bend their knees.']],
    ['3.33','30 Dec 2026',['All 28 climbers are new from head to toe: real faces, hands with fingers, and clothes and gear that belong to each of them.','They hold their weapons properly, with both hands where a weapon needs two. You see it in the camp, in skill scenes and on your friends in co-op too.','On the title every climber stands in his own way, and now and then strikes a second pose. The picture there is sharper and better lit.','New portraits on the climbers\' page, taken from the new figures.','Both maps show enemies: bright red when they have seen you, dull when they sleep, with gold horns when they are strong, and a skull for a guardian.','The maps also show crates, barricades, pillars, platforms, water, traps, saws, powder barrels, urns, ore and portals. Only in places you have already seen.']],
@@ -19187,7 +19190,7 @@ function pvBalance(c){const o=Object.assign({},c);o.dr=Math.max(o.dr||1,.9);o.me
 function beginPvp(){
   PVP.on=true;PVP.map=MP.map;PVP.score={};PVP.ts=[0,0];PVP.over=false;PVP.out={};PVP.gain={};PVP.gl=[];PVP.streak=0;PVP.itT=8;MP.name=mpName();$('hud').hidden=false;$('touch').hidden=!isTouch;gameEl.classList.toggle('touchmode',isTouch);applyCtl();
   CH=pvBalance(CHARS.find(c=>c.id===meta.char)||CHARS[0]);if(!meta.climbBar){meta.climbBar=meta.bar.slice();meta.climbLo=JSON.parse(JSON.stringify(meta.loadouts||[]));}meta.bar=Array(9).fill(null);fixBar();if(pvMode()!=='gun')for(const id of pvSp())if(!meta.bar.includes(id))slotIn(id);
-  P.floor=1;P.lvl=meta.tapLv||1;P.xp=0;P.kills=0;P.gold=0;P.fell=false;P.boon={};P.curse=0;P.att={};if((meta.scopeStyle||'classic')!=='none')P.att.scope=1;/* the optic picked in the armory is physically fitted to the gun */P.rolls=0;P.sigCd={gun:0,sword:0};P.cds={};levelSpellQueue=0;pickMode='floor';floorPickPhase='attachment';
+  P.floor=1;P.lvl=meta.tapLv||1;P.xp=0;P.kills=0;P.gold=0;P.fell=false;P.boon={};P.curse=0;P.mark=P.debt=P.debtN=0;P.army=[];P.att={};if((meta.scopeStyle||'classic')!=='none')P.att.scope=1;/* the optic picked in the armory is physically fitted to the gun */P.rolls=0;P.sigCd={gun:0,sword:0};P.cds={};levelSpellQueue=0;pickMode='floor';floorPickPhase='attachment';
   P.gun=mkW(Object.assign({},CH.gun,{lv:5,r:0}));P.sword=mkW(Object.assign({},CH.sword,{lv:5,r:0}));P.sta=maxSta();P.roll=0;P.slide=0;P.y=0;P.vy=0;P.tired=false;equip(pvMode()==='gun'&&P.gun?'gun':pvMode()==='magic'&&P.sword?'sword':CH.hand,true);if(isTouch)goFull();
   recompute();P.hp=P.maxHp;P.mana=P.maxMana;buildLevel(1);buildSlots();resize();state='play';lock();pvpSpawn();
   if(ARM.prac){pracSetup();return;}
@@ -19312,8 +19315,8 @@ function beginRun(R){
   if(state!=='story')return;if(!R||!R.char)R=null;MP.name=mpName();$('hud').hidden=false;$('touch').hidden=!isTouch;gameEl.classList.toggle('touchmode',isTouch);applyCtl();
   CH=CHARS.find(c=>c.id===meta.char)||CHARS[0];if(meta.climbBar){meta.bar=meta.climbBar;if(meta.climbLo&&meta.climbLo.length)meta.loadouts=meta.climbLo;meta.climbBar=null;meta.climbLo=null;}if(!R){meta.sk={};meta.bar=Array(9).fill(null);meta.loadouts=[0,1,2].map(()=>Array(9).fill(null));meta.loadout=0;}if(CH.id==='king')applyKingDefaultLoadout();fixBar();if(CH.all&&!meta.bar.slice(0,NBAR()).includes('lastgate')){meta.bar=meta.bar.filter(x=>x!=='lastgate');meta.bar.unshift('lastgate');meta.bar.length=9;fixBar();}for(const id of CH.spells){if(!CH.all&&!rk(id))meta.sk[id]=1;if(CH.id!=='king'&&!meta.bar.includes(id))slotIn(id);}if(CH.id==='king'){meta.bar=['lastgate','mend','haste',null,null,null,null,null,null];syncLoadout();}save();
   P.gun=mkW(CH.gun);P.sword=mkW(CH.sword);P.sta=maxSta();P.roll=0;P.slide=0;P.y=0;P.vy=0;P.tired=false;equip(CH.hand,true);if(isTouch)goFull();
-  P.floor=1;P.lvl=meta.tapLv||1;if(!R&&meta.tapLv){meta.tapLv=0;save();}meta.lv10=meta.lv20=null;P.xp=0;P.kills=0;P.gold=0;P.fell=false;P.boon={};P.curse=0;P.att={};P.rolls=0;P.sigCd={gun:0,sword:0};P.cds={};levelSpellQueue=0;pickMode='floor';floorPickPhase='attachment';recompute();P.hp=P.maxHp;P.mana=P.maxMana;
-  if(R){if(R.gun)P.gun=mkW(R.gun);if(R.sword)P.sword=mkW(R.sword);P.floor=R.floor||1;P.lvl=R.lvl||1;P.xp=R.xp||0;P.gold=R.gold||0;P.kills=R.kills||0;P.att=R.att||{};P.boon=R.boon||{};P.curse=R.curse||0;P.fell=!!R.fell;equip(R.hand||CH.hand,true);recompute();P.hp=P.maxHp;P.mana=P.maxMana;}
+  P.floor=1;P.lvl=meta.tapLv||1;if(!R&&meta.tapLv){meta.tapLv=0;save();}meta.lv10=meta.lv20=null;P.xp=0;P.kills=0;P.gold=0;P.fell=false;P.boon={};P.curse=0;P.mark=P.debt=P.debtN=0;P.army=[];P.att={};P.rolls=0;P.sigCd={gun:0,sword:0};P.cds={};levelSpellQueue=0;pickMode='floor';floorPickPhase='attachment';recompute();P.hp=P.maxHp;P.mana=P.maxMana;
+  if(R){if(R.gun)P.gun=mkW(R.gun);if(R.sword)P.sword=mkW(R.sword);P.floor=R.floor||1;P.lvl=R.lvl||1;P.xp=R.xp||0;P.gold=R.gold||0;P.kills=R.kills||0;P.att=R.att||{};P.boon=R.boon||{};P.curse=R.curse||0;P.mark=R.mark||0;P.debt=R.debt||0;P.debtN=R.debtN||0;P.army=R.army||[];P.fell=!!R.fell;equip(R.hand||CH.hand,true);recompute();P.hp=P.maxHp;P.mana=P.maxMana;}
   buildLevel(P.floor);buildSlots();resize();state='play';lock();arrive();saveRun();
   banner('FLOOR '+P.floor,L.theme.name,2600);if(R){msg('Your climb continues from the start of floor '+P.floor+'.','good');return;}
   setTimeout(()=>msg(isTouch?'Tap a spell to cast it. The book opens your grimoire.':'Keys 1 to 9 cast your hotbar. Press E to open your grimoire.'),1200);
@@ -19431,7 +19434,7 @@ function finishFloorChoice(){
   if(floorPickPhase!=='passive' && pickMode==='floorAttachment')return;
   picksLeft=0;$('pick').hidden=true;state='load';lock();fade(true);
   setTimeout(()=>{
-    P.floor++;buildLevel(P.floor);buildSlots();recompute();saveRun();
+    liftMark();if(!P.mark)P.debtN=P.debt?P.debtN:0;P.floor++;buildLevel(P.floor);buildSlots();recompute();saveRun();
     P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.3);P.mana=Math.min(P.maxMana,P.mana+P.maxMana*.5);
     mpSend({t:'ev',m:MP.name+' reached floor '+P.floor+'.'});state='play';arrive();fade(false);banner('FLOOR '+P.floor,L.theme.name+(L.boss?' · a guardian holds the lift':''),2800);
     if(lockFail===false&&!locked&&!isTouch&&lockEver&&!pad.on)setTimeout(()=>{if(!locked&&state==='play')pause();},600);
@@ -19444,6 +19447,9 @@ function choose(id){
   if(picksLeft>0){openPick();return;}
   finishFloorChoice();
 }
+function liftMark(){if(!P.mark)return;P.mark--;const h=P.maxHp;recompute();P.hp=Math.min(P.maxHp,P.hp+Math.max(0,P.maxHp-h));}
+function soulKill(){if(PVP.on||!(P.debtN>0))return;if(--P.debtN>0){if(P.debtN===5)msg('Your soul stirs. 5 more foes.','gold');return;}
+  const g=P.debt||0;P.gold+=g;P.debt=0;liftMark();sfx('level');banner('SOUL RECLAIMED',(g?'+'+g+' gold. ':'')+'A Death Mark lifts',2600);if(P.mark)P.debtN=10;saveRun();}
 function die(){VFb='';VFf='';fzView();orbG.visible=false;TS=null;REC=null;state='dying';seqT=0;firing=false;sfx('kill');vig=1;banner('','',1);$('banner').style.opacity=0;}
 function startFall(){
   state='fall';seqT=0;fallFrom=P.floor;fallDur=clamp(1.8+.42*P.floor,2.6,6.5);unlock();if(AC&&!muted)SFX.fall(fallDur);
@@ -19454,16 +19460,16 @@ function landed(){
   mpSend({t:'ev',m:coop?MP.name+' was struck down on floor '+fallFrom+'.':MP.name+' fell from floor '+fallFrom+'.'});
   state='dead';sfx('thud');$('banner').style.opacity=0;fade(true);
   const oldG=P.gold;P.gold=Math.floor(P.gold*DF().fall);P.fell=!coop;
-  const oldL=P.lvl,newL=Math.max(1,Math.ceil(P.lvl*.67));meta.deaths++;meta.best=Math.max(meta.best,fallFrom-1);save();
+  const oldL=P.lvl,newL=oldL;P.mark=Math.min(4,(P.mark||0)+1);P.debt=(P.debt||0)+oldG-P.gold;P.debtN=10;meta.deaths++;meta.best=Math.max(meta.best,fallFrom-1);save();
   const nSk=Object.values(meta.sk).reduce((a,b)=>a+b,0);
-  $('dead').querySelector('h1').textContent=coop?'YOU WERE STRUCK DOWN':'YOU FELL';$('again').textContent=coop?'Rise again':'Climb again';
-  $('deadp').textContent=(P.lastHit?'Slain by '+P.lastHit+'. ':'')+(coop?'Your friends hold the tower. You rise again on floor '+fallFrom+', where you fell.':fallFrom>1?'From floor '+fallFrom+', all the way down the shaft to the tower’s foot.':'The first floor took you. The shaft is short from here.');
-  $('tally').innerHTML='<span>Slain this climb</span><b>'+P.kills+'</b><span>Level</span><b class="lose">'+oldL+' → '+newL+'</b><span>Floor</span><b class="'+(coop?'keep':'lose')+'">'+(coop?fallFrom+' (kept)':fallFrom+' → 1')+'</b><span>Skill ranks kept</span><b class="keep">'+nSk+'</b><span>Gold</span><b class="lose">'+oldG+' → '+P.gold+'</b><span>Weapons kept</span><b class="keep">'+[P.gun,P.sword].filter(Boolean).length+'</b><span>Heart shards kept</span><b class="keep">'+meta.hearts+'</b>';
-  P.lvl=newL;P.floor=coop?fallFrom:1;P.xp=0;saveRun();setTimeout(()=>{mnTally();$('dead').hidden=false;},500);
+  $('dead').querySelector('h1').textContent=coop?'YOU WERE STRUCK DOWN':'YOU DIED';$('again').textContent='Rise again';
+  $('deadp').textContent=(P.lastHit?'Slain by '+P.lastHit+'. ':'')+'You rise on floor '+fallFrom+' with a Death Mark: '+P.mark*15+'% less health.'+(P.debt?' Your soul holds '+P.debt+' gold.':'')+' Slay 10 foes to win it back and lift a mark.';
+  $('tally').innerHTML='<span>Slain this climb</span><b>'+P.kills+'</b><span>Death Mark</span><b class="lose">-'+P.mark*15+'% health</b><span>Floor</span><b class="'+'keep">'+fallFrom+' (kept)</b><span>Skill ranks kept</span><b class="keep">'+nSk+'</b><span>Gold</span><b class="lose">'+oldG+' → '+P.gold+'</b><span>Weapons kept</span><b class="keep">'+[P.gun,P.sword].filter(Boolean).length+'</b><span>Heart shards kept</span><b class="keep">'+meta.hearts+'</b>';
+  P.floor=fallFrom;saveRun();setTimeout(()=>{mnTally();$('dead').hidden=false;},500);
 }
 function rise(){
-  $('dead').hidden=true;$('hud').hidden=false;P.rolls=0;levelSpellQueue=0;pickMode='floor';floorPickPhase='attachment';P.sigCd={gun:0,sword:0};P.sta=maxSta();P.roll=0;P.slide=0;P.y=0;P.vy=0;P.tired=false;equip(P.hand,true);const coop=MP.on&&!PVP.on;if(!coop)P.floor=1;P.xp=0;P.kills=0;P.cds={};recompute();P.hp=P.maxHp;P.mana=P.maxMana;vig=0;
-  buildLevel(P.floor);buildSlots();state='play';lock();fade(false);banner('FLOOR '+P.floor,coop?'Back on your feet':'Climb again',2400);arrive();
+  $('dead').hidden=true;$('hud').hidden=false;P.rolls=0;levelSpellQueue=0;pickMode='floor';floorPickPhase='attachment';P.sigCd={gun:0,sword:0};P.sta=maxSta();P.roll=0;P.slide=0;P.y=0;P.vy=0;P.tired=false;equip(P.hand,true);const coop=MP.on&&!PVP.on;P.cds={};recompute();P.hp=P.maxHp;P.mana=P.maxMana;vig=0;
+  buildLevel(P.floor);buildSlots();state='play';lock();fade(false);banner('FLOOR '+P.floor,'Death Mark '+P.mark+' · slay '+P.debtN+' foes to lift it',3200);arrive();
 }
 
 /* ---------------- input ---------------- */
@@ -19826,7 +19832,7 @@ function frame(now){
     updEnding(dt);updParticles(dt);
   }else if(state==='dying'){
     seqT+=dt;const p=Math.min(1,seqT/.9);cam.position.y=EYE-(EYE-.3)*p*p;cam.rotation.z=p*1.1;cam.rotation.x=P.pitch+p*.4;
-    updParticles(dt);updProjs(dt);hudUpdate();if(seqT>1.1){fade(true);if(seqT>1.5){fade(false);if(MP.on&&!PVP.on){fallFrom=P.floor;landed();}else startFall();}}
+    updParticles(dt);updProjs(dt);hudUpdate();if(seqT>1.1){fade(true);if(seqT>1.5){fade(false);if(!PVP.on){fallFrom=P.floor;landed();}else startFall();}}
   }else if(state==='pick'&&pickMode==='levelSpell'){
     /* level-up spell pick: stay in the world, frozen where the player stands */
     placeCam();updParticles(dt);
@@ -24239,7 +24245,7 @@ function grBook(){const b=meta.grim=meta.grim||{s:{},f:{}};b.s=b.s||{};b.f=b.f||
 /* any three spells with Haste among them stop the world: that is a page of its own */
 const GRSP={'haste!':['Stopped World','Any ultimate with Haste in it stops time. Everything stands still but you',null]},grRec=k=>FZ2[k]||ULT3[k]||GRSP[k]||null,grTotal=()=>FZTOTAL()+1;
 /* spells that make the recipe k: used for fusions found before the book kept notes */
-function grAny(k){if(k==='blink+rewind'||k==='lastgate+mend')return k.split('+');const E=k.split('+'),out=[];for(const e of E){const q=Object.keys(FU).find(i=>FU[i][2]===e&&i!=='raise'&&!out.includes(i))||Object.keys(FU).find(i=>FU[i][2]===e);if(q)out.push(q);}return out;}
+function grAny(k){if(k==='arise')return ['rift','drain','blades'];if(k==='blink+rewind'||k==='lastgate+mend')return k.split('+');const E=k.split('+'),out=[];for(const e of E){const q=Object.keys(FU).find(i=>FU[i][2]===e&&i!=='raise'&&!out.includes(i))||Object.keys(FU).find(i=>FU[i][2]===e);if(q)out.push(q);}return out;}
 function gmFound(id){if(!SK[id]||SK[id].k!=='spell')return false;const b=grBook();if(b.s[id])return false;b.s[id]=1;(b.u=b.u||[]).push(id);save();return true;}
 function gmFoundF(k,ids){const b=grBook(),o=b.f[k];if(o){o.n=(o.n||1)+1;return false;}b.f[k]={i:ids.slice(),n:1};(b.u=b.u||[]).push(k);return true;}
 
@@ -24528,7 +24534,7 @@ function mnBuild(){MNOK=1;const old=mnEl('div');old.id='mnold';old.hidden=true;g
   /* --- how to play --- */
   const card=(ic,t,d)=>{const c=mnEl('div','mnc',(ic?mnIc(ic):'')+'<b>'+t+'</b><span>'+d+'</span>');return c;},face=(id,t,d)=>{const c=mnEl('div','mnc','<b>'+t+'</b><span>'+d+'</span>'),v=document.createElement('canvas');v.width=v.height=12;try{drawFace(v.getContext('2d'),CHARS.find(q=>q.id===id));}catch(e){}c.prepend(v);return c;},T_=isTouch;
   mnHow=mnTabs('howp',[
-    ['The climb',[card('sskull','Clear the rooms','Foes drop gold and give experience. Every new level teaches you a spell.'),card('skey','Find the key','The line at the top of the screen says what to do next. The map shows where you have been.'),card('slift','Take the lift up','After each floor you choose one attachment and one passive. A guardian waits on every fifth floor.'),card('mend','If you fall','You start again at the foot of the tower with fewer levels and less gold. Spells, weapons and training stay yours.')]],
+    ['The climb',[card('sskull','Clear the rooms','Foes drop gold and give experience. Every new level teaches you a spell.'),card('skey','Find the key','The line at the top of the screen says what to do next. The map shows where you have been.'),card('slift','Take the lift up','After each floor you choose one attachment and one passive. A guardian waits on every fifth floor.'),card('mend','If you die','You rise on the same floor with less health and gold. Slay 10 foes to win it back. Spells, weapons and training stay yours.')]],
     ['Fighting',[card('bgun','Shoot and slash',T_?'Hold FIRE and drag to aim. SWAP changes between gun and sword.':'Left click shoots or slashes. Q changes between gun and sword.'),card('bspec','Special attack',T_?'Every weapon has one. When the orange ring around FIRE is full, your next shot sets it off.':'Every weapon has one. Press R when it is ready.'),card('bslide','Stay moving',(T_?'SLIDE':'C')+' is a low, fast dodge. Jump twice to slam down and stagger what is near. A sword knocks shots back.'),card('bskill','Your own skill','Every climber has one. '+(T_?'Tap SKILL':'Press B')+' when it lights up.')]],
     ['Spells',[card('fireball','Cast',(T_?'Tap a spell. The tile with 1, 2, 3 changes your set.':'Keys 1 to 3. L changes your set.')+' Blue is mana, and it comes back by itself.'),card('lance','Fuse two','Cast a second spell while the sign of the first still hovers. The two become a new spell.'),card('chain','Make an ultimate','A third spell on top makes an ultimate. There are 300 mixes to find.'),card('bbook','The Grimoire','The book button shows every spell you own. Tap a spell, then the slot it should sit in.')]],
     ['Tricks',[card('bslide','Perfect slide','Slide just before a blow lands. Time slows, your breath returns, and your next hit is twice as strong.'),card('bspec','Break and finish','Elites and guardians have a second, thin bar. The sword fills it fastest. When they kneel, strike with the sword.'),card('chain','Water','Lightning shocks every foe in a pool. Frost makes them slip. Fire boils the water.'),card('sstar','Contracts','One small task on every floor, for gold. Every fifth one gives a heart shard. The pause screen shows it.')]],
@@ -26070,6 +26076,43 @@ const qzDoll=(M,x,z,face)=>({type:'doll',M,g:M.g,D:{fly:0,r:.35},x,y:0,z,sc:1,h:
 function qzKnight(M,kn,q){const K=M.ck;if(!K){M.legs.forEach((l,i)=>{l.rotation.x=(i?-1.3:.2)*kn+(q>.4?(i?.5:-.5):0);});M.arms[0].rotation.x=q<.45?-.4-2.4*(q/.45):-2.8+3.6*Math.min(1,(q-.45)/.15);return;}M.qzOwn=1;const ss=v=>{v=clamp(v,0,1);return v*v*(3-2*v);},st=ss((q-.32)/.22),wu=ss(q/.42)*(1-ss((q-.45)/.13)),dn=ss((q-.45)/.13);
   M.legs[0].rotation.x=.12*kn+.55*st;K.k[0].rotation.x=1.5*kn+.3*st;M.legs[1].rotation.x=-1.45*kn-.75*st;K.k[1].rotation.x=1.45*kn+.8*st;if(K.t){K.t.rotation.x=.2*kn-.25*wu+.4*dn;K.t.rotation.y=-.5*wu+.55*dn;}if(K.h)K.h.rotation.x=.35*kn;
   M.arms[0].rotation.x=-.55*kn-2.6*wu+.15*dn*(1-kn);K.e[0].rotation.x=-1.05*kn-.7*wu-.1;M.arms[1].rotation.x=-.45*kn-.7*dn;K.e[1].rotation.x=-1.1*kn-.6*(1-kn);}
+/* ---------- ARISE: the slain are captured by themselves; Gravity Well + Life Drain + Spirit Blades calls them all ---------- */
+const arCss=document.createElement('style');
+'#arfx{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;text-align:center;background:radial-gradient(ellipse at center,transparent 30%,rgba(60,10,150,.55) 70%,rgba(5,0,18,.92))}'
++'#arfx b{position:absolute;left:0;right:0;top:20%;font-size:13vh;letter-spacing:.35em;color:#efe6ff;text-shadow:0 0 12px #8a4dff,0 0 34px #6a2cff,0 4px 0 #14002e}'
++'#arfx.go{animation:arv 1.7s ease-out}#arfx.go b{animation:art 1.7s ease-out}'
++'@keyframes arv{0%{opacity:0}8%{opacity:1}65%{opacity:.85}100%{opacity:0}}@keyframes art{0%{transform:scale(2.2)}14%{transform:scale(1)}100%{transform:scale(1.08)}}';
+document.head.appendChild(arCss);
+const arFx=document.createElement('div');arFx.id='arfx';arFx.innerHTML='<b></b>';gameEl.appendChild(arFx);
+function arFlash(word){arFx.firstChild.textContent=word;arFx.classList.remove('go');void arFx.offsetWidth;arFx.classList.add('go');}
+function arKey(ids){return !PVP.on&&ids.length===3&&['rift','drain','blades'].every(i=>ids.includes(i));}
+/* the second and third spell of Arise are free, and Life Drain then needs no target */
+function arStep(id){const G=GM.act,R=['rift','drain','blades'];return !PVP.on&&!meta.nofuse&&R.includes(id)&&!!G&&time<G.until&&!G.ids.includes(id)&&G.ids.every(i=>R.includes(i))&&!(G.ids.length===2&&tomeWait()>0);}
+function arSlain(e){if(PVP.on||e.boss||e.mini||e.pv||!ET[e.type]||e.type==='lootgob')return;
+  const army=P.army||(P.army=[]),full=army.length>=8;if(full)army.shift();army.push({type:e.type,elite:e.sc>1.2});
+  ringFx(e.x,e.z,.2,1.3,0x7a3cff,.7);for(let i=0;i<12;i++){const y=rnd(.1,1.1);spark(e.x,y,e.z,(P.x-e.x)*2,(1-y)*2,(P.z-e.z)*2,.5,i%3?[.5,.2,1]:[.85,.7,1],0);}
+  if(!full)msg('Shadow captured '+army.length+'/8','gold','arise');}
+function arSummon(){
+  const army=(P.army||[]).slice();
+  if(!army.length){msg('No shadows yet. Slay a foe first.','bad','arise');return;}
+  for(const a of allies)if(a.shadow)a.life=0;
+  if(meta.flash!==false)arFlash('ARISE');sfx('roar');sfx('boom');sfx('bell');shake=Math.max(shake,.55);
+  runeFx(P.x,P.z,3.4,0x8a4dff,2,1);ringFx(P.x,P.z,.4,11,0x8a4dff,.9);ringFx(P.x,P.z,.3,7,0xe0ccff,.6);
+  const lv=lvl,fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
+  army.forEach((c,i)=>{const f=2.8+Math.floor(i/4)*1.5,side=(i%4-1.5)*1.3;let x=P.x,z=P.z;
+    const spots=[1,.8,.65].map(k=>[(fx*f+rx*side)*k,(fz*f+rz*side)*k]);for(let j=0;j<8;j++){const q=P.yaw+i+j*.785;spots.push([Math.sin(q)*2.2,Math.cos(q)*2.2]);}
+    for(const [dx,dz]of spots){const nx=P.x+dx,nz=P.z+dz;if(!blocked(nx,nz,.45)&&los(P.x,P.z,nx,nz)){x=nx;z=nz;break;}}
+    after(.25+i*.09,()=>{if(lvl===lv)arSpawn(c,x,z);});});
+}
+ULT3.arise=['Arise','Every foe you slay leaves you its shadow. Up to eight of them rise at once and fight for you',arSummon];
+function arSpawn(c,x,z){
+  const a=spawnEnemy(c.type,x,z,-1,{});enemies.splice(enemies.indexOf(a),1);
+  if(c.elite){a.sc=1.25;a.g.scale.setScalar(1.25);a.h*=1.25;}
+  const k=new T.Color(0x0c0620);for(const m of a.M.mats){m.color.lerp(k,.82);m.emissive.setHex(0x32127a);m.transparent=true;m.opacity=.92;}
+  Object.assign(a,{ally:true,shadow:true,awake:true,life:22,y:-1.7,rt:0,acd:.9,tg:null,fast:1.15,haste:1,hex:0x8a4dff,pc:[.55,.3,1],name:'Shadow '+a.D.name});
+  a.adm0=a.adm=a.D.dmg*1.5*(1+.15*(P.floor-1))*(c.elite?1.5:1);allies.push(a);
+  pillarFx(x,z,.55,0x6a2cff,.9,.85);ringFx(x,z,.2,1.7,0xb48cff,.5);burst(x,.2,z,22,[.45,.15,.95],2.2,1,-.5);
+}
 mnBuild();
 fixBar();buildTitleLevel();renderChars();resize();requestAnimationFrame(frame);
 })();
